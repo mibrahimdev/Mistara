@@ -73,7 +73,7 @@ Companion plan: [linux-plan.md](linux-plan.md).
   - [x] `swift build -c release --product mistara` compiles cleanly.
   - [x] Full `./test.sh` fixture suite passes on Linux (including pixel contrast, emoji, diffing, Kotlin parser, settings validation, options planning, exit codes).
   - [ ] Evaluate **Swift Static Linux SDK (`musl`)** vs **`ubuntu-22.04` + `--static-swift-stdlib`** for maximum Linux distro portability.
-  - [ ] Smoke-test end-to-end `mistara review` (including fast renders with `Compile.java` and `--font 1,2` temp-to-cache move) on Linux with Google's `android` CLI, Android SDK, and JDK 17+.
+  - [x] Smoke-test end-to-end `mistara review` (including fast renders with `Compile.java` and `--font 1,2` temp-to-cache move) on Linux with Google's `android` CLI, Android SDK, and JDK 17+.
 
 ## Phase 4 — Multi-Platform CI & Release Workflow
 

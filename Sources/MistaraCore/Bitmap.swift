@@ -19,7 +19,7 @@ struct Bitmap {
     init?(path: URL, cropWidth: Int?, cropHeight: Int?) {
         #if canImport(CoreGraphics)
         guard let src = CGImageSourceCreateWithURL(path as CFURL, nil), var img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
-        if let w = cropWidth, let h = cropHeight, w <= img.width, h <= img.height, (w, h) != (img.width, img.height) {
+        if let w = cropWidth, let h = cropHeight, w > 0, h > 0, w <= img.width, h <= img.height, (w, h) != (img.width, img.height) {
             img = img.cropping(to: CGRect(x: 0, y: 0, width: w, height: h)) ?? img
         }
         var raw = [UInt8](repeating: 0, count: img.width * img.height * 4)
@@ -35,7 +35,7 @@ struct Bitmap {
         defer { mistara_stb_free(data) }
         let fullW = Int(w), fullH = Int(h)
         var cw = fullW, ch = fullH
-        if let cropWidth, let cropHeight, cropWidth <= fullW, cropHeight <= fullH, (cropWidth, cropHeight) != (fullW, fullH) { (cw, ch) = (cropWidth, cropHeight) }
+        if let cropWidth, let cropHeight, cropWidth > 0, cropHeight > 0, cropWidth <= fullW, cropHeight <= fullH, (cropWidth, cropHeight) != (fullW, fullH) { (cw, ch) = (cropWidth, cropHeight) }
         var raw = [UInt8](repeating: 0, count: cw * ch * 4)
         raw.withUnsafeMutableBufferPointer { dst in
             let rawDst = UnsafeMutableRawPointer(dst.baseAddress!)

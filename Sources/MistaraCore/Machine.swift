@@ -152,7 +152,12 @@ public struct Machine: Sendable {
     /// This Mac, or another one: `defaults write local.mistara host <name or user@name>`.
     public static let chosen = Machine(host: Platform.userDefault("host"))
     /// Where Mistara is on the other Mac, a full path or one from its home folder: `defaults write local.mistara hostApp <path>/Mistara.app`.
-    private static let there = Platform.userDefault("hostApp") ?? (Platform.isMacOS ? "/Applications/Mistara.app/Contents/MacOS/Mistara" : "mistara")
+    private static let there: String = {
+        guard let given = Platform.userDefault("hostApp"), !given.isEmpty else {
+            return Platform.isMacOS ? "/Applications/Mistara.app/Contents/MacOS/Mistara" : "mistara"
+        }
+        return given.hasSuffix(".app") ? given + "/Contents/MacOS/Mistara" : given
+    }()
 
     /// The folder of a project in the cache: its name, and four digits from its path, because many projects are called "android".
     public static func folder(_ tree: String) -> String {

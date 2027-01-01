@@ -7,9 +7,9 @@ bad=0
 if [ -n "${MISTARA_BIN:-}" ]; then
     m=$MISTARA_BIN
 elif [ "$(uname -s)" = Darwin ]; then
-    "$here/build.sh" > /dev/null; m="$here/Mistara.app/Contents/MacOS/Mistara"
+    "$here/build.sh" > /dev/null || exit 1; m="$here/Mistara.app/Contents/MacOS/Mistara"
 else
-    swift build -c release --product mistara --package-path "$here" > /dev/null; m="$here/.build/release/mistara"
+    swift build -c release --product mistara --package-path "$here" > /dev/null || exit 1; m="$here/.build/release/mistara"
 fi
 
 same() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1"; diff <(printf '%s\n' "$3") <(printf '%s\n' "$2") || true; bad=1; fi }

@@ -87,7 +87,7 @@ enum Platform {
         var buf = [CChar](repeating: 0, count: 4096)
         let capacity = buf.count
         let n = buf.withUnsafeMutableBufferPointer { readlink("/proc/self/exe", $0.baseAddress!, capacity - 1) }
-        if n > 0 { return String(decoding: buf[..<Int(n)].map { UInt8($0) }, as: UTF8.self) }
+        if n > 0 { return String(decoding: buf[..<Int(n)].map { UInt8(bitPattern: $0) }, as: UTF8.self) }
         return CommandLine.arguments.first ?? ""
         #endif
     }
@@ -203,8 +203,6 @@ enum Platform {
         if let bundled = Bundle.main.url(forResource: "Compile", withExtension: "java") { return bundled }
         #endif
         var folders = [parentComponent(executablePath)]
-        let cwd = FileManager.default.currentDirectoryPath
-        folders.append(cwd)
         var up = folders[0]
         for _ in 0..<8 {
             folders.append(up)
@@ -221,8 +219,6 @@ enum Platform {
         let exeDir = folders[0]
         if let found = check(exeDir + "/Compile.java") { return found }
         if let found = check(exeDir + "/../share/mistara/Compile.java") { return found }
-        if let found = check(cwd + "/Resources/Compile.java") { return found }
-        if let found = check(cwd + "/Compile.java") { return found }
         for folder in folders {
             if let found = check(folder + "/Resources/Compile.java") { return found }
             if let found = check(folder + "/Compile.java") { return found }
@@ -262,6 +258,7 @@ enum Platform {
         var bytes = Array((payload + "\n").utf8)
         while !bytes.isEmpty {
             let sent = bytes.withUnsafeBufferPointer { write(s, $0.baseAddress, $0.count) }
+            if sent < 0, errno == EINTR { continue }
             guard sent > 0 else { return nil }
             bytes.removeFirst(Int(sent))
         }
@@ -270,6 +267,7 @@ enum Platform {
         var chunk = [UInt8](repeating: 0, count: 8192)
         while true {
             let got = chunk.withUnsafeMutableBufferPointer { read(s, $0.baseAddress, $0.count) }
+            if got < 0, errno == EINTR { continue }
             guard got > 0 else { break }
             out.append(contentsOf: chunk[..<Int(got)])
         }

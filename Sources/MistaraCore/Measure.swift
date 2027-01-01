@@ -26,6 +26,7 @@ struct SemanticsValue: Equatable {
         case let d as [String: Any]: return "{" + d.keys.sorted().map { "\($0)=\(render(d[$0]!))" }.joined(separator: ",") + "}"
         case let a as [Any]: return "[" + a.map(render).joined(separator: ",") + "]"
         case let s as String: return "\"\(s)\""
+        case let b as Bool: return b ? "true" : "false"
         case let n as NSNumber: return String(cString: n.objCType) == "c" ? (n.boolValue ? "true" : "false") : "\(n.doubleValue)"
         default: return "\(v)"
         }

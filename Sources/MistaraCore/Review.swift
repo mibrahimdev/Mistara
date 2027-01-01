@@ -141,7 +141,7 @@ public enum Command {
         let o: Options
         do { o = try Options.take(&names) } catch { print((error as? Settings.Bad)?.why ?? "\(error)"); return 2 }
         if let i = names.firstIndex(of: "--sheet"), i + 1 < names.count { sheet = names[i + 1]; names.removeSubrange(i...i + 1) }
-        if sheet != nil, !SheetSaver.supported { print("--sheet is not supported on Linux yet."); return 2 }
+        if sheet != nil, SheetSaver.save == nil { print(Platform.isMacOS ? "--sheet requires Mistara.app." : "--sheet is not supported on Linux yet."); return 2 }
         if let i = names.firstIndex(of: "--against"), i + 1 < names.count { against = tree(names[i + 1]); names.removeSubrange(i...i + 1) }
         let outline = names.contains("--outline"), keep = names.contains("--keep")
         names.removeAll(where: ["--outline", "--keep", "--gradle"].contains)

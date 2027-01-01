@@ -145,7 +145,32 @@ Verified end to end on Linux: `./test.sh` passes all 72 checks, with picture rea
 
 When two files have the same name, name one by its path in the project, as the message shows it.
 
-For an agent, put this in the project's `AGENTS.md`:
+### AI Agent Skill
+
+Mistara ships an Agent Skill in [skills/mistara/SKILL.md](skills/mistara/SKILL.md) with installation, prerequisites, review workflow, exit codes, and troubleshooting for AI coding agents.
+
+Install the skill with the `skills` CLI (works with Antigravity, Claude Code, Codex, Cursor, and other Agent Skills–compatible tools):
+
+```sh
+npx skills add mibrahimdev/Mistara
+```
+
+Or copy `skills/mistara/` directly into your agent's skills directory:
+
+| Agent | Project-local path | User-global path |
+|---|---|---|
+| Antigravity / Gemini CLI / Codex | `.agents/skills/mistara/` | `~/.gemini/config/skills/mistara/` or `~/.codex/skills/mistara/` |
+| Claude Code | `.claude/skills/mistara/` | `~/.claude/skills/mistara/` |
+| Cursor | `.cursor/skills/mistara/` | `~/.cursor/skills/mistara/` |
+
+```sh
+# Example: install globally for Antigravity / Gemini CLI
+mkdir -p ~/.gemini/config/skills/mistara
+curl -fsSL https://raw.githubusercontent.com/mibrahimdev/Mistara/main/skills/mistara/SKILL.md \
+  -o ~/.gemini/config/skills/mistara/SKILL.md
+```
+
+For a minimal project rule in `AGENTS.md`:
 
 > After a UI change, run `mistara review . <File>` for each changed file with previews. When the layout of a screen, panel or sheet is new or changed, also run `mistara review . <File> <Preview> --devices`. Read its text. Open the picture only to judge looks.
 

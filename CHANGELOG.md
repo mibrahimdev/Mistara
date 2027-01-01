@@ -1,8 +1,8 @@
 # Changes
 
-## 1.0
+## 0.1.0
 
-The first public version.
+The first public version, an alpha.
 
 - Renders the `@Preview` functions of a project with Google's `android preview render`, in a window and from the command line
 - Finds gaps off a spacing scale, small touch areas, cut or squeezed buttons, texts that do not fit, elements without a name for TalkBack, and low contrast, each with its file and line

@@ -93,7 +93,7 @@ JAVA_HOME=/nowhere $m review $t Card --font 2 > /dev/null 2>&1 || true
 kept=($t/cache/*~*(N)); mkdir -p $kept[1]/options/demo/CardKt; for e in png json; do cp $here/test/texts/TreePreview_0a1b2c3d_0.$e $kept[1]/options/demo/CardKt/PlainPreview_0a1b2c3d_0.$e; done
 same "not checked: a render with options whose texts said nothing" "$($m review $t Card --font 2 --keep | grep -oF 'NOT CHECKED 1 pictures did not say') $(code review $t Card --font 2 --keep)" "NOT CHECKED 1 pictures did not say 2"
 unset MISTARA_CACHE
-same "version" "$($m --version)" "Mistara 1.0"
+same "version" "$($m --version)" "Mistara 0.1.0"
 same "options: a day and a night preview give one dark version, which keeps its other settings, and a control" "$($m plan $here/test/previews.json demo.CardKt.TwoPreview --dark --font 2)" \
 'day · dark · font 2: backgroundColor = 4294440691L, fontScale = 2.0f, showBackground = true, uiMode = 32, widthDp = 390
 control theme: backgroundColor = 4294440691L, fontScale = 2.0f, showBackground = true, widthDp = 390

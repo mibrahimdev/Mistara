@@ -2,6 +2,13 @@
 // Gradle takes seconds before it starts to work. This needs none of it, but only when it is sure to give the same picture:
 // all that changed since the last render with Gradle is Kotlin code that no other file has to be compiled again for.
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
 
 enum Quick {
     /// One compile step of the project, as Gradle ran it.
@@ -92,7 +99,7 @@ enum Quick {
     /// The version of the Kotlin library in its app, once Gradle has built it.
     private static func library(_ out: URL) -> String? {
         let jars = manifest(home(out).appending(path: "gradle.json"))?["classpath"] as? [String] ?? []
-        return jars.lazy.map { ($0 as NSString).lastPathComponent }.first { $0.hasPrefix("kotlin-stdlib-") && $0.dropFirst(14).first?.isNumber == true }
+        return jars.lazy.map { Platform.lastComponent($0) }.first { $0.hasPrefix("kotlin-stdlib-") && $0.dropFirst(14).first?.isNumber == true }
             .map { String($0.dropFirst(14).prefix { $0.isNumber || $0 == "." }).trimmingCharacters(in: ["."]) }
     }
     /// The version in its build files: kotlin = "1.8.0", kotlin_version = '1.8.0', kotlin-gradle-plugin:1.8.0, or the plugin with its version.
@@ -180,18 +187,14 @@ enum Quick {
     // MARK: the parts
 
     /// The path as Gradle writes it, without links. URL leaves /tmp and /var as they are.
-    private static func real(_ path: String) -> String {
-        guard let p = realpath(path, nil) else { return path }
-        defer { free(p) }
-        return String(cString: p)
-    }
+    private static func real(_ path: String) -> String { Platform.realPath(path) }
 
     private static func home(_ out: URL) -> URL { out.appending(path: "quick") }
     private static func units(_ out: URL) -> [Unit] {
         ((try? FileManager.default.contentsOfDirectory(at: home(out).appending(path: "units"), includingPropertiesForKeys: nil)) ?? []).sorted { $0.path < $1.path }.compactMap { read(Unit.self, $0) }
     }
     /// A new file belongs to the module that has another file in the same folder.
-    private static func owns(_ u: Unit, _ file: String) -> Bool { u.sources.contains(file) || u.sources.contains { ($0 as NSString).deletingLastPathComponent == (file as NSString).deletingLastPathComponent } }
+    private static func owns(_ u: Unit, _ file: String) -> Bool { u.sources.contains(file) || u.sources.contains { Platform.parentComponent($0) == Platform.parentComponent(file) } }
 
     private static func compile(_ changed: [String], _ then: [String: String], _ out: URL) -> Bool {
         let home = home(out), units = units(out), classes = home.appending(path: "classes")
@@ -228,7 +231,7 @@ enum Quick {
             for flag in ["-Xfragment-sources=", "-Xcommon-sources="] where a.hasPrefix(flag) {
                 let all = a.dropFirst(flag.count).split(separator: ",").map(String.init)
                 func path(_ s: String) -> String { String(s[(s.firstIndex(of: "/") ?? s.startIndex)...]) }
-                func folder(_ s: String) -> String { (path(s) as NSString).deletingLastPathComponent }
+                func folder(_ s: String) -> String { Platform.parentComponent(path(s)) }
                 // A new file is in the part of the module that its neighbour is in.
                 args[i] = flag + files.compactMap { f in (all.first { path($0) == f } ?? all.first { folder($0) == folder(f) }).map { String($0[..<($0.firstIndex(of: "/") ?? $0.startIndex)]) + f } }.joined(separator: ",")
             }
@@ -240,7 +243,7 @@ enum Quick {
         let names = old.compactMap { f -> String? in
             guard let text = try? String(contentsOfFile: f, encoding: .utf8) else { return nil }
             let package = text.split(whereSeparator: \.isNewline).first { $0.hasPrefix("package ") }.map { $0.dropFirst(8).trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "`", with: "").replacingOccurrences(of: ".", with: "/") + "/" }
-            return (package ?? "") + (f as NSString).lastPathComponent
+            return (package ?? "") + Platform.lastComponent(f)
         }
         return (try? ([check ? u.out : "", names.joined(separator: "\t")] + args).joined(separator: "\n").write(to: request, atomically: true, encoding: .utf8)) != nil
     }
@@ -292,7 +295,7 @@ enum Quick {
     /// Each version of Kotlin and of Compile.java has its own.
     private static func socket(_ u: Unit) -> String { Machine.cache.appending(path: "kotlin-\(kotlin(u)?.version ?? "none")-\(code).sock").path }
     private static let code = Machine.digits(server.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
-    private static let server = Bundle.main.url(forResource: "Compile", withExtension: "java")
+    private static let server = Platform.compileJavaURL()
 
     /// Starts Compile.java with the compiler that Gradle has downloaded for the project. It outlives this process.
     private static func start(_ u: Unit) -> Bool {
@@ -301,7 +304,7 @@ enum Quick {
             let fm = FileManager.default, dir = "\(cache)/\(name)"
             let versions = version.map { [$0] } ?? ((try? fm.contentsOfDirectory(atPath: dir)) ?? []).sorted { $0.compare($1, options: .numeric) == .orderedDescending }
             for v in versions {
-                let want = "\((name as NSString).lastPathComponent)-\(v).jar"
+                let want = "\(Platform.lastComponent(name))-\(v).jar"
                 for sum in (try? fm.contentsOfDirectory(atPath: "\(dir)/\(v)")) ?? [] where fm.fileExists(atPath: "\(dir)/\(v)/\(sum)/\(want)") { return "\(dir)/\(v)/\(sum)/\(want)" }
             }
             return nil
@@ -310,7 +313,7 @@ enum Quick {
         guard let compiler = jar(k + "compiler-embeddable", version), let library = jar(k + "stdlib", version) else { return false }
         let more = [jar(k + "script-runtime", version), jar(k + "daemon-embeddable", version), jar(k + "reflect"), jar("org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm"), jar("org.jetbrains/annotations")].compactMap { $0 }
         let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
+        p.executableURL = URL(fileURLWithPath: Platform.findTool("nohup") ?? "/usr/bin/nohup")
         p.arguments = [java, "-Xmx768m", "-cp", ([compiler, library] + more).joined(separator: ":"), server.path, socket(u)]
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = FileHandle.nullDevice
@@ -319,16 +322,7 @@ enum Quick {
     }
 
     /// A Java that can run Compile.java: 17 or newer.
-    private static func java() -> String? {
-        let studio = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-        let p = Process(), pipe = Pipe()
-        p.executableURL = URL(fileURLWithPath: "/usr/libexec/java_home")
-        p.arguments = ["-v", "17+"]
-        p.standardOutput = pipe
-        p.standardError = FileHandle.nullDevice
-        let found = (try? p.run()) != nil ? String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        return [found, studio].map { $0 + "/bin/java" }.first { FileManager.default.isExecutableFile(atPath: $0) }
-    }
+    private static func java() -> String? { Platform.findJavaHome(minVersion: 17).map { $0 + "/bin/java" } }
 
     /// Asks the compiler, and starts it when none is running.
     private static func ask(_ u: Unit, _ request: URL, wait: Bool = true) -> String? {
@@ -342,22 +336,6 @@ enum Quick {
 
     /// Sends the path of a request to the compiler. Nil: no compiler is running.
     private static func send(_ path: String, _ request: String, wait: Bool) -> String? {
-        var a = sockaddr_un()
-        a.sun_family = sa_family_t(AF_UNIX)
-        let name = Array(path.utf8) + [0]
-        guard name.count <= MemoryLayout.size(ofValue: a.sun_path) else { return nil }
-        withUnsafeMutableBytes(of: &a.sun_path) { $0.copyBytes(from: name) }
-        let s = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
-        guard s >= 0 else { return nil }
-        defer { close(s) }
-        var on: Int32 = 1
-        setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
-        // A compiler that hangs must not hold the render: Gradle does it then.
-        var most = timeval(tv_sec: 30, tv_usec: 0)
-        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, socklen_t(MemoryLayout<timeval>.size))
-        guard withUnsafePointer(to: &a, { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }) == 0 else { return nil }
-        let f = FileHandle(fileDescriptor: s)
-        guard (try? f.write(contentsOf: Data((request + "\n").utf8))) != nil else { return nil }
-        return wait ? String(decoding: (try? f.readToEnd()) ?? Data(), as: UTF8.self) : ""
+        Platform.sendUnixSocket(path: path, payload: request, wait: wait)
     }
 }

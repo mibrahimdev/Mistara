@@ -1,0 +1,8 @@
+TALKBACK reads no name: 7
+  BlankWords Labels.kt:60, in Column Labels.kt:5 | labels
+  ClearedButton Labels.kt:80, in Column Labels.kt:5 | labels
+  IconButton, Button Labels.kt:30, in Column Labels.kt:5 | labels
+  ListedTwiceNoName Labels.kt:110, in Column Labels.kt:5 | labels
+  NoLabelToType Labels.kt:65, in Column Labels.kt:5 | labels
+  RowWithAButton Labels.kt:50, in Column Labels.kt:5 | labels
+  StateAlone, Checkbox Labels.kt:40, in Column Labels.kt:5 | labels

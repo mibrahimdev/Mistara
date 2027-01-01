@@ -1,0 +1,4 @@
+TOUCH under 48 dp: 1
+  20x20 Small and real Page.kt:9 | PicturePreview
+CUT OFF or squeezed: 1. A button with no room at all is not checked, it needs an option such as --font 1,2
+  Squeezed in the picture: 6x20, asks for 20x20 Pad.kt:5 | PicturePreview

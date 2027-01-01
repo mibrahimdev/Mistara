@@ -1,0 +1,2 @@
+CONTRAST under 4.5 (large text may go to 3): 1
+  3.5 #8A8A8A on #FFFFFF "Grey" Ink.kt:6 | HighPreview

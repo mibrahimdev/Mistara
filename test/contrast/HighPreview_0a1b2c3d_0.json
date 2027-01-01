@@ -1,0 +1,54 @@
+{
+ "width": 220,
+ "height": 40,
+ "densityDpi": 320,
+ "components": {
+  "name": "Box",
+  "sourceLocation": {
+   "fileName": "Ink.kt",
+   "lineNumber": 3
+  },
+  "bounds": {
+   "left": 0,
+   "top": 0,
+   "right": 220,
+   "bottom": 40
+  },
+  "children": [
+   {
+    "name": "Text",
+    "sourceLocation": {
+     "fileName": "Ink.kt",
+     "lineNumber": 5
+    },
+    "bounds": {
+     "left": 10,
+     "top": 10,
+     "right": 100,
+     "bottom": 30
+    },
+    "children": [],
+    "semantics": {
+     "text": "Thin"
+    }
+   },
+   {
+    "name": "Text",
+    "sourceLocation": {
+     "fileName": "Ink.kt",
+     "lineNumber": 6
+    },
+    "bounds": {
+     "left": 110,
+     "top": 10,
+     "right": 210,
+     "bottom": 30
+    },
+    "children": [],
+    "semantics": {
+     "text": "Grey"
+    }
+   }
+  ]
+ }
+}

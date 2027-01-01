@@ -1,0 +1,338 @@
+{
+ "width": 100,
+ "height": 60,
+ "densityDpi": 160,
+ "components": {
+  "name": "Box",
+  "sourceLocation": {
+   "fileName": "Bar.kt",
+   "lineNumber": 24
+  },
+  "bounds": {
+   "left": 0,
+   "top": 0,
+   "right": 100,
+   "bottom": 60
+  },
+  "children": [
+   {
+    "name": "Whole",
+    "sourceLocation": {
+     "fileName": "Bar.kt",
+     "lineNumber": 11
+    },
+    "bounds": {
+     "left": 0,
+     "top": 6,
+     "right": 48,
+     "bottom": 54
+    },
+    "children": [
+     {
+      "name": "Box",
+      "sourceLocation": {
+       "fileName": "Bar.kt",
+       "lineNumber": 10
+      },
+      "bounds": {
+       "left": 4,
+       "top": 10,
+       "right": 44,
+       "bottom": 50
+      },
+      "children": [],
+      "modifiers": {
+       "size": "40.0.dp"
+      }
+     }
+    ],
+    "semantics": {
+     "actions": "OnClick",
+     "contentDescription": "Whole",
+     "role": "Button",
+     "mergingSemantics": true
+    }
+   },
+   {
+    "name": "Overhang",
+    "sourceLocation": {
+     "fileName": "Bar.kt",
+     "lineNumber": 13
+    },
+    "bounds": {
+     "left": -8,
+     "top": 0,
+     "right": 40,
+     "bottom": 48
+    },
+    "children": [
+     {
+      "name": "Box",
+      "sourceLocation": {
+       "fileName": "Bar.kt",
+       "lineNumber": 12
+      },
+      "bounds": {
+       "left": 0,
+       "top": 4,
+       "right": 36,
+       "bottom": 44
+      },
+      "children": [],
+      "modifiers": {
+       "size": "36.0.dp",
+       "padding": "2.0.dp"
+      }
+     }
+    ],
+    "semantics": {
+     "actions": "OnClick",
+     "contentDescription": "A touch area past the edge",
+     "role": "Button",
+     "mergingSemantics": true
+    }
+   },
+   {
+    "name": "Squeezed",
+    "sourceLocation": {
+     "fileName": "Bar.kt",
+     "lineNumber": 16
+    },
+    "bounds": {
+     "left": 50,
+     "top": 6,
+     "right": 62,
+     "bottom": 54
+    },
+    "children": [
+     {
+      "name": "Box",
+      "sourceLocation": {
+       "fileName": "Bar.kt",
+       "lineNumber": 15
+      },
+      "bounds": {
+       "left": 50,
+       "top": 10,
+       "right": 62,
+       "bottom": 50
+      },
+      "children": [
+       {
+        "name": "Icon",
+        "sourceLocation": {
+         "fileName": "Bar.kt",
+         "lineNumber": 14
+        },
+        "bounds": {
+         "left": 50,
+         "top": 18,
+         "right": 62,
+         "bottom": 42
+        },
+        "children": [],
+        "modifiers": {
+         "size": "24.0.dp"
+        }
+       }
+      ],
+      "modifiers": {
+       "size": "40.0.dp"
+      }
+     }
+    ],
+    "semantics": {
+     "actions": "OnClick",
+     "contentDescription": "Squeezed",
+     "role": "Button",
+     "mergingSemantics": true
+    }
+   },
+   {
+    "name": "NoRoom",
+    "sourceLocation": {
+     "fileName": "Bar.kt",
+     "lineNumber": 18
+    },
+    "bounds": {
+     "left": 62,
+     "top": 6,
+     "right": 62,
+     "bottom": 54
+    },
+    "children": [
+     {
+      "name": "Box",
+      "sourceLocation": {
+       "fileName": "Bar.kt",
+       "lineNumber": 17
+      },
+      "bounds": {
+       "left": 62,
+       "top": 10,
+       "right": 62,
+       "bottom": 50
+      },
+      "children": [],
+      "modifiers": {
+       "width": "40.0.dp",
+       "height": "40.0.dp"
+      }
+     }
+    ],
+    "semantics": {
+     "actions": "OnClick",
+     "contentDescription": "No room at all",
+     "role": "Button",
+     "mergingSemantics": true
+    }
+   },
+   {
+    "name": "Outside",
+    "sourceLocation": {
+     "fileName": "Bar.kt",
+     "lineNumber": 20
+    },
+    "bounds": {
+     "left": 88,
+     "top": 6,
+     "right": 136,
+     "bottom": 54
+    },
+    "children": [
+     {
+      "name": "Box",
+      "sourceLocation": {
+       "fileName": "Bar.kt",
+       "lineNumber": 19
+      },
+      "bounds": {
+       "left": 92,
+       "top": 10,
+       "right": 132,
+       "bottom": 50
+      },
+      "children": [],
+      "modifiers": {
+       "size": "40.0.dp"
+      }
+     }
+    ],
+    "semantics": {
+     "actions": "OnClick",
+     "contentDescription": "Past the edge",
+     "role": "Button",
+     "mergingSemantics": true
+    }
+   },
+   {
+    "name": "LazyRow",
+    "sourceLocation": {
+     "fileName": "Bar.kt",
+     "lineNumber": 22
+    },
+    "bounds": {
+     "left": 0,
+     "top": 0,
+     "right": 100,
+     "bottom": 60
+    },
+    "children": [
+     {
+      "name": "Chip",
+      "sourceLocation": {
+       "fileName": "Bar.kt",
+       "lineNumber": 21
+      },
+      "bounds": {
+       "left": 90,
+       "top": 6,
+       "right": 150,
+       "bottom": 54
+      },
+      "children": [],
+      "semantics": {
+       "actions": "OnClick",
+       "contentDescription": "Scrolls into view",
+       "role": "Button",
+       "mergingSemantics": true
+      }
+     }
+    ],
+    "semantics": {
+     "scrollAxis": "horizontal",
+     "actions": "ScrollBy"
+    }
+   },
+   {
+    "name": "Picture",
+    "sourceLocation": {
+     "fileName": "Bar.kt",
+     "lineNumber": 23
+    },
+    "bounds": {
+     "left": 0,
+     "top": 0,
+     "right": 10,
+     "bottom": 10
+    },
+    "children": [],
+    "modifiers": {
+     "size": "40.0.dp"
+    }
+   },
+   {
+    "name": "RoundButton",
+    "sourceLocation": {
+     "fileName": "Bar.kt",
+     "lineNumber": 23
+    },
+    "bounds": {
+     "left": 20,
+     "top": 10,
+     "right": 32,
+     "bottom": 50
+    },
+    "children": [
+     {
+      "name": "Box",
+      "sourceLocation": {
+       "fileName": "Bar.kt",
+       "lineNumber": 21
+      },
+      "bounds": {
+       "left": 2,
+       "top": 6,
+       "right": 50,
+       "bottom": 54
+      },
+      "children": [],
+      "semantics": {
+       "actions": "OnClick",
+       "contentDescription": "Under a touch layer",
+       "role": "Button",
+       "mergingSemantics": true
+      }
+     },
+     {
+      "name": "Box",
+      "sourceLocation": {
+       "fileName": "Bar.kt",
+       "lineNumber": 22
+      },
+      "bounds": {
+       "left": 20,
+       "top": 10,
+       "right": 32,
+       "bottom": 50
+      },
+      "children": [],
+      "modifiers": {
+       "size": "40.0.dp"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

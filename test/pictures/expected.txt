@@ -1,0 +1,10 @@
+1 previews, 5 spaces
+SPACE off the scale 4 8 16 dp: 1
+  10 Row gap Card.kt:10 | CardPreview
+TOUCH under 44 dp: 1
+  30x30 Button Card.kt:14 | CardPreview
+CUT OFF or squeezed: none. A button with no room at all is not checked, it needs an option such as --font 1,2
+TEXT that breaks in a word, ends in … or is cut: not checked, it needs an option such as --font 1,2
+TALKBACK reads no name: none
+CONTRAST under 4.5 (large text may go to 3): 1
+  1.7 #C8C8C8 on #FFFFFF "Faint" Card.kt:15 | CardPreview

@@ -1,0 +1,7 @@
+SPACE off the scale 2 4 8 12 16 20 24 28 32 dp: 6
+  10 FlowRow gap Page.kt:4 | GridsPreview
+  10 LazyGrid gap Page.kt:2 | GridsPreview
+  14 LazyGrid gap Page.kt:2 | GridsPreview
+  14 LazyGrid gap Page.kt:6 | GridsPreview
+  6 FlowRow gap Page.kt:4 | GridsPreview
+  6 LazyGrid gap Page.kt:6 | GridsPreview

@@ -1,0 +1,7 @@
+{
+  "success": true,
+  "previews": [
+    { "methodFqn": "demo.CardKt.TwoPreview", "name": "day", "previewParams": { "name": "day", "widthDp": "390", "backgroundColor": "4294440691", "showBackground": "true" } },
+    { "methodFqn": "demo.CardKt.TwoPreview", "name": "night", "previewParams": { "name": "night", "widthDp": "390", "backgroundColor": "4294440691", "showBackground": "true", "uiMode": "32" } }
+  ]
+}

@@ -1,0 +1,6 @@
+CUT OFF or squeezed: 1. A button with no room at all is not checked, it needs an option such as --font 1,2
+  Send: no room at all, in Box Page.kt:1 | TextsPreview
+TEXT that breaks in a word, ends in … or is cut: not checked in 1 pictures, it needs an option such as --font 1,2
+TEXT that breaks in a word, ends in … or is cut: 2
+  "System" breaks as Syste / m Page.kt:4 | TextsPreview
+  "Two lines" ends in … Page.kt:5 | TextsPreview

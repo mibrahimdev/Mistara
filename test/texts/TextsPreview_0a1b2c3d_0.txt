@@ -1,0 +1,3 @@
+30.0	0.0	50.0	30.0	breaks as Syste / m	System
+60.0	0.0	90.0	30.0	ends in …	Two lines
+0.0	0.0	100.0	60.0	no room at all	Send

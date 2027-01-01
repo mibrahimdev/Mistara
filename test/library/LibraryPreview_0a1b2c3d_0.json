@@ -1,0 +1,12 @@
+{"width":100,"height":60,"densityDpi":160,"components":{"name":"Column","sourceLocation":{"fileName":"Page.kt","lineNumber":1},"bounds":{"left":0,"top":0,"right":100,"bottom":60},"children":[
+ {"name":"Snackbar","sourceLocation":{"fileName":"Page.kt","lineNumber":5},"bounds":{"left":0,"top":0,"right":100,"bottom":12},"children":[
+  {"name":"Surface","sourceLocation":{"fileName":"Surface.kt","lineNumber":216},"bounds":{"left":0,"top":0,"right":100,"bottom":12},"modifiers":{"background":"#FF000000"},"children":[
+   {"name":"Box","sourceLocation":{"fileName":"Snackbar.kt","lineNumber":310},"bounds":{"left":6,"top":0,"right":94,"bottom":12},"modifiers":{"padding":"start=6.0.dp, top=0.0.dp, end=6.0.dp, bottom=0.0.dp"},"children":[]}]}]},
+ {"name":"Button","sourceLocation":{"fileName":"Page.kt","lineNumber":6},"bounds":{"left":11,"top":12,"right":89,"bottom":24},"children":[
+  {"name":"Surface","sourceLocation":{"fileName":"Surface.kt","lineNumber":216},"bounds":{"left":11,"top":12,"right":89,"bottom":24},"modifiers":{"padding":"start=11.0.dp, top=0.0.dp, end=11.0.dp, bottom=0.0.dp"},"children":[]}]},
+ {"name":"SameName","sourceLocation":{"fileName":"Page.kt","lineNumber":7},"bounds":{"left":0,"top":24,"right":100,"bottom":36},"children":[
+  {"name":"Box","sourceLocation":{"fileName":"Page.kt","lineNumber":900},"bounds":{"left":0,"top":24,"right":100,"bottom":36},"modifiers":{"background":"#FF000000"},"children":[
+   {"name":"Box","sourceLocation":{"fileName":"Page.kt","lineNumber":901},"bounds":{"left":5,"top":24,"right":95,"bottom":36},"modifiers":{"padding":"start=5.0.dp, top=0.0.dp, end=5.0.dp, bottom=0.0.dp"},"children":[]}]}]},
+ {"name":"RightToLeft","sourceLocation":{"fileName":"Page.kt","lineNumber":9},"bounds":{"left":4,"top":36,"right":93,"bottom":44},"modifiers":{"padding":"start=7.0.dp, top=0.0.dp, end=4.0.dp, bottom=0.0.dp"},"children":[]},
+ {"name":"Slider","sourceLocation":{"fileName":"Page.kt","lineNumber":10},"bounds":{"left":0,"top":44,"right":100,"bottom":60},"children":[
+  {"name":"SliderImpl","sourceLocation":{"fileName":"Slider.kt","lineNumber":375},"bounds":{"left":0,"top":44,"right":100,"bottom":60},"modifiers":{"padding":"start=10.0.dp, top=0.0.dp, end=10.0.dp, bottom=0.0.dp"},"semantics":{"progress":"0.5","stateDescription":"50 percent"},"children":[]}]}]}}

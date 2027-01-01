@@ -1,0 +1,5 @@
+CUT OFF or squeezed: 4. A button with no room at all is not checked, it needs an option such as --font 1,2
+  No room at all: 0x40, asks for 40x40 Bar.kt:17 | bar
+  Past the edge: 25 % is inside the window Bar.kt:20 | bar
+  Squeezed: 12x40, asks for 40x40 Bar.kt:15 | bar
+  Under a touch layer: 12x40, asks for 40x40 Bar.kt:22 | bar

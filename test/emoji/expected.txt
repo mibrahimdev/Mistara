@@ -1,0 +1,3 @@
+CONTRAST under 4.5 (large text may go to 3): 2
+  1.7 #C8C8C8 on #FFFFFF "©" Page.kt:5 | EmojiPreview
+  1.7 #C8C8C8 on #FFFFFF "👍 ok" Page.kt:4 | EmojiPreview

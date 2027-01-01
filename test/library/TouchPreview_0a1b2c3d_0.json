@@ -1,0 +1,3 @@
+{"width":100,"height":60,"densityDpi":160,"components":{"name":"Row","sourceLocation":{"fileName":"Page.kt","lineNumber":20},"bounds":{"left":0,"top":0,"right":100,"bottom":60},"children":[
+ {"name":"Near","sourceLocation":{"fileName":"Page.kt","lineNumber":21},"bounds":{"left":14,"top":18,"right":38,"bottom":42},"touchBounds":{"left":2,"top":6,"right":50,"bottom":54},"semantics":{"actions":"OnClick","contentDescription":"First"},"children":[]},
+ {"name":"Near","sourceLocation":{"fileName":"Page.kt","lineNumber":22},"bounds":{"left":38,"top":18,"right":62,"bottom":42},"touchBounds":{"left":26,"top":6,"right":74,"bottom":54},"semantics":{"actions":"OnClick","contentDescription":"Second"},"children":[]}]}}

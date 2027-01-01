@@ -85,7 +85,8 @@ enum Platform {
         return Bundle.main.executablePath ?? CommandLine.arguments.first ?? ""
         #else
         var buf = [CChar](repeating: 0, count: 4096)
-        let n = buf.withUnsafeMutableBufferPointer { readlink("/proc/self/exe", $0.baseAddress!, buf.count - 1) }
+        let capacity = buf.count
+        let n = buf.withUnsafeMutableBufferPointer { readlink("/proc/self/exe", $0.baseAddress!, capacity - 1) }
         if n > 0 { return String(decoding: buf[..<Int(n)].map { UInt8($0) }, as: UTF8.self) }
         return CommandLine.arguments.first ?? ""
         #endif

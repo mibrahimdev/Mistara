@@ -1,5 +1,12 @@
 // The Mac that renders: this one, or another one over SSH. Both answer the same commands.
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
 
 /// One Kotlin file with previews, read from the source text, so the list needs no build.
 struct Source: Identifiable, Hashable, Codable {
@@ -13,25 +20,48 @@ struct Source: Identifiable, Hashable, Codable {
     /// Every file of a project that can change a picture, with its time and size. FileManager is ten times slower at this.
     /// `link`: gets the path of each link below a src folder.
     static func walk(_ tree: String, link: (String) -> Void = { _ in }) -> [(path: String, time: Double, size: Int)] {
-        guard let root = strdup(tree) else { return [] }
-        defer { free(root) }
-        var paths: [UnsafeMutablePointer<CChar>?] = [root, nil], out: [(String, Double, Int)] = []
-        // The project itself can be a link. One inside it is not followed: it can lead anywhere.
-        guard let walk = fts_open(&paths, FTS_PHYSICAL | FTS_COMFOLLOW | FTS_NOCHDIR, nil) else { return [] }
-        defer { fts_close(walk) }
+        var out: [(String, Double, Int)] = []
         /// What a build makes, and the tests: src/test, src/commonTest, src/androidTestDebug. Below src/main and the like such names are packages of the app.
         func skips(_ path: String, _ name: Substring) -> Bool {
             guard ["build", "node_modules"].contains(name) || path.hasSuffix("/src/\(name)") && name.range(of: #"^(test|[a-z]\w*Test)([A-Z]\w*)?$"#, options: .regularExpression) != nil else { return false }
             return path.dropFirst(tree.count).range(of: #"/src/[^/]+/"#, options: .regularExpression) == nil
         }
-        while let e = fts_read(walk) {
-            let path = String(cString: e.pointee.fts_path), name = path[(path.lastIndex(of: "/").map(path.index(after:)) ?? path.startIndex)...], kind = Int32(e.pointee.fts_info)
-            if kind == FTS_D, e.pointee.fts_level > 0, name.hasPrefix(".") || skips(path, name) { fts_set(walk, e, FTS_SKIP) }
-            if kind == FTS_SL, path.dropFirst(tree.count).contains("/src/") { link(path) }
-            if kind == FTS_F, !name.hasPrefix("."), !name.hasSuffix(".md"), let s = e.pointee.fts_statp?.pointee {
-                out.append((path, Double(s.st_mtimespec.tv_sec) + Double(s.st_mtimespec.tv_nsec) / 1e9, Int(s.st_size)))
+        func entryName(_ e: UnsafeMutablePointer<dirent>) -> String {
+            withUnsafePointer(to: &e.pointee.d_name) { $0.withMemoryRebound(to: CChar.self, capacity: 256) { String(cString: $0) } }
+        }
+        // The project itself can be a link (`stat` on the root). One inside it is only named (`lstat` on the children): it can lead anywhere.
+        func visit(_ path: String, root: Bool) {
+            var info = stat()
+            guard (root ? stat(path, &info) : lstat(path, &info)) == 0 else { return }
+            switch info.st_mode & S_IFMT {
+            case S_IFLNK:
+                if !root, path.dropFirst(tree.count).contains("/src/") { link(path) }
+            case S_IFDIR:
+                if !root {
+                    let name = path[(path.lastIndex(of: "/").map(path.index(after:)) ?? path.startIndex)...]
+                    if name.hasPrefix(".") || skips(path, name) { return }
+                }
+                guard let dir = opendir(path) else { return }
+                defer { closedir(dir) }
+                while let e = readdir(dir) {
+                    let name = entryName(e)
+                    if name != ".", name != ".." { visit(path.hasSuffix("/") ? path + name : path + "/" + name, root: false) }
+                }
+            case S_IFREG:
+                let name = path[(path.lastIndex(of: "/").map(path.index(after:)) ?? path.startIndex)...]
+                if !name.hasPrefix("."), !name.hasSuffix(".md") {
+                    #if canImport(Darwin)
+                    let time = Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9
+                    #else
+                    let time = Double(info.st_mtim.tv_sec) + Double(info.st_mtim.tv_nsec) / 1e9
+                    #endif
+                    out.append((path, time, Int(info.st_size)))
+                }
+            default:
+                break
             }
         }
+        visit(tree, root: true)
         return out
     }
 
@@ -52,7 +82,7 @@ struct Source: Identifiable, Hashable, Codable {
     static func marks(_ path: String) -> (files: [String: Int], cleared: Set<String>, spread: Set<String>) {
         var files: [String: Int] = [:], found = [clearing: Set<String>(), spreading: Set<String>()]
         for f in walk(path) where f.path.hasSuffix(".kt") {
-            let name = (f.path as NSString).lastPathComponent
+            let name = Platform.lastComponent(f.path)
             guard let d = FileManager.default.contents(atPath: f.path) else { continue }
             files[name] = max(files[name] ?? 0, d.count { $0 == 10 } + 1)
             guard has(d, clearing) || has(d, spreading) else { continue }
@@ -76,7 +106,7 @@ struct Source: Identifiable, Hashable, Codable {
     }
     /// The second stands for SpaceBetween, SpaceAround and SpaceEvenly.
     private static let clearing = "clearAndSetSemantics", spreading = "Arrangement.Space"
-    private static func has(_ d: Data, _ s: String) -> Bool { d.withUnsafeBytes { memmem($0.baseAddress, $0.count, s, s.utf8.count) } != nil }
+    private static func has(_ d: Data, _ s: String) -> Bool { d.range(of: Data(s.utf8)) != nil }
 
     static func read(_ path: String) -> [Source] {
         let tree = URL(fileURLWithPath: path)
@@ -113,17 +143,17 @@ struct Source: Identifiable, Hashable, Codable {
 
 struct Machine: Sendable {
     /// The project to list when none is open, and where a bare worktree name is looked up.
-    static let repo = UserDefaults.standard.string(forKey: "repo") ?? ""
-    static let cache = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MISTARA_CACHE"] ?? NSHomeDirectory() + "/Library/Caches/Mistara")
+    static let repo = Platform.userDefault("repo") ?? ""
+    static let cache = Platform.cacheDirectory
     /// This Mac, or another one: `defaults write local.mistara host <name or user@name>`.
-    static let chosen = Machine(host: UserDefaults.standard.string(forKey: "host"))
+    static let chosen = Machine(host: Platform.userDefault("host"))
     /// Where Mistara is on the other Mac, a full path or one from its home folder: `defaults write local.mistara hostApp <path>/Mistara.app`.
-    private static let there = (UserDefaults.standard.string(forKey: "hostApp") ?? "/Applications/Mistara.app") + "/Contents/MacOS/Mistara"
+    private static let there = Platform.userDefault("hostApp") ?? (Platform.isMacOS ? "/Applications/Mistara.app/Contents/MacOS/Mistara" : "mistara")
 
     /// The folder of a project in the cache: its name, and four digits from its path, because many projects are called "android".
     static func folder(_ tree: String) -> String {
         let path = URL(fileURLWithPath: tree).resolvingSymlinksInPath().path
-        return "\((path as NSString).lastPathComponent)~\(digits(path))"
+        return "\(Platform.lastComponent(path))~\(digits(path))"
     }
 
     /// Four hex digits that are the same for the same text on every Mac (FNV-1a).
@@ -134,11 +164,15 @@ struct Machine: Sendable {
     /// One connection for all calls, kept two minutes. BatchMode: never waits for a password that nobody can type.
     /// Its socket is in ~/Library, which only this user can open. A folder that others can write to would let them take the connection.
     /// The name is short because a socket path has a limit of 104 characters.
-    private static let ssh = [ProcessInfo.processInfo.environment["MISTARA_SSH"] ?? "/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
-                              "-o", "ControlMaster=auto", "-o", "ControlPath=\(NSHomeDirectory())/Library/Caches/Mistara-\(digits(chosen.host ?? "")).ssh", "-o", "ControlPersist=120"]
+    private static let ssh: [String] = {
+        let socket = cache.deletingLastPathComponent().appending(path: "\(cache.lastPathComponent)-\(digits(chosen.host ?? "")).ssh")
+        Platform.ensureParent(of: socket)
+        return [ProcessInfo.processInfo.environment["MISTARA_SSH"] ?? Platform.findTool("ssh") ?? "/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
+                "-o", "ControlMaster=auto", "-o", "ControlPath=\(socket.path)", "-o", "ControlPersist=120"]
+    }()
 
     func call(_ args: [String], line: @escaping @Sendable (String) -> Void = { _ in }) async -> (out: String, code: Int32) {
-        guard let host else { return await Machine.run(Bundle.main.executablePath!, args, line: line) }
+        guard let host else { return await Machine.run(Platform.executablePath, args, line: line) }
         let far = ([Machine.there] + args).map { "'\($0.replacingOccurrences(of: "'", with: "'\\''"))'" }.joined(separator: " ")
         return await Machine.run(Machine.ssh[0], Array(Machine.ssh.dropFirst()) + [host, far], line: line)
     }
@@ -150,8 +184,9 @@ struct Machine: Sendable {
     /// Brings the pictures here, without links, which could point out of the folder. Nil when all is well.
     func fetch() async -> String? {
         guard let host else { return nil }
-        let r = await Machine.run("/usr/bin/rsync", ["-rt", "--exclude=/*/quick", "--exclude=/*/generated", "--exclude=*.sock", "-e", Machine.ssh.joined(separator: " "),
-                                                         "\(host):Library/Caches/Mistara/", pictures.path + "/"])
+        let remote = Platform.isMacOS ? "Library/Caches/Mistara/" : ".cache/mistara/"
+        let r = await Machine.run(Platform.findTool("rsync") ?? "/usr/bin/rsync", ["-rt", "--exclude=/*/quick", "--exclude=/*/generated", "--exclude=*.sock", "-e", Machine.ssh.joined(separator: " "),
+                                                         "\(host):\(remote)", pictures.path + "/"])
         return r.code == 0 ? nil : "The pictures did not arrive: \(r.out)"
     }
 

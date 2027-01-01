@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.0
+
+- The command line now runs on Linux (x86_64 and arm64): `list`, `check`, `review`, `trees`, `newest`, `plan`, `classes`, `cleared`, `help` and `--version`, including fast renders without Gradle. The window and `--sheet` stay macOS-only for now
+- Each release publishes `mistara-<version>-macos-arm64.zip`, `mistara-<version>-linux-x86_64.tar.gz`, `mistara-<version>-linux-arm64.tar.gz` and `SHA256SUMS.txt`, verified with `sha256sum -c SHA256SUMS.txt`
+- One place says the version (`VERSION`): `--version` is the same outside the app bundle, on a Mac and on Linux
+
 ## 0.1.0
 
 The first public version, an alpha.

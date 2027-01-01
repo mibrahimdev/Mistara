@@ -2,7 +2,7 @@
 
 # Mistara
 
-Mistara (المسطرة, "the ruler") is a small Mac app for reviewing Jetpack Compose UI. It renders the `@Preview` functions of a project and draws a grid over them. Gaps that are not on the project's spacing scale turn red. The same checks run from the command line and come back as text, so a coding agent can review UI without reading a picture.
+Mistara (المسطرة, "the ruler") is a small Mac app for reviewing Jetpack Compose UI. It renders the `@Preview` functions of a project and draws a grid over them. Gaps that are not on the project's spacing scale turn red. The same checks run from the command line and come back as text, so a coding agent can review UI without reading a picture. The command line also runs on **Linux** (x86_64 and arm64); the window stays macOS-only.
 
 **Mistara is an alpha.** Commands, settings and the report can still change, and a finding can be wrong: look before you change your UI. [Report what is wrong](#report-a-problem).
 
@@ -22,12 +22,12 @@ Mistara sees previews only. Test the app itself with TalkBack and Accessibility 
 
 ## What you need
 
-- A Mac with Apple silicon and macOS 14 or newer
-- Xcode 16 or newer, or its command line tools, to build Mistara (`xcode-select --install`). It was built with Xcode 27.3
-- Google's `android` command with `android preview render` (`brew install --cask android-cli`, then `android update`)
+- A Mac with Apple silicon and macOS 14 or newer, **or Linux** (x86_64 or arm64) for the command line
+- Xcode 16 or newer, or its command line tools, to build Mistara on a Mac (`xcode-select --install`). It was built with Xcode 27.3. On Linux, a Swift 6.0 or newer toolchain builds it from source
+- Google's `android` command with `android preview render` (`brew install --cask android-cli` on a Mac, then `android update`; on Linux, `curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash`, or `linux_arm64` on arm64)
 - What the project itself needs to build: the Android SDK and a JDK
 
-Mistara looks for the SDK in `~/Library/Android/sdk` unless `ANDROID_HOME` or the project's `local.properties` says otherwise. If the Mac has no other JDK, it uses the one inside Android Studio. [Fast renders](#fast-renders) need Java 17 or newer.
+Mistara looks for the SDK in `~/Library/Android/sdk` on a Mac and `~/Android/Sdk` on Linux, unless `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) or the project's `local.properties` says otherwise. If the Mac has no other JDK, it uses the one inside Android Studio; on Linux it also looks on the PATH and in `/usr/lib/jvm`. [Fast renders](#fast-renders) need Java 17 or newer.
 
 ### Tested versions
 
@@ -50,10 +50,22 @@ Another name for a smaller part, such as `contentDescription`, `role`, `disabled
 
 ## Install
 
+From a release, download the archive for your system and verify it against `SHA256SUMS.txt`:
+
+```sh
+tar -xzf mistara-0.2.0-linux-x86_64.tar.gz   # Linux; a Mac takes mistara-0.2.0-macos-arm64.zip
+sha256sum -c SHA256SUMS.txt
+```
+
+The Linux archive holds the `mistara` command with `Compile.java` beside it, which the fast renders need: keep the two together, or put `Compile.java` in `<prefix>/share/mistara/`.
+
+Or build it:
+
 ```sh
 git clone https://github.com/mibrahimdev/mistara.git
 cd mistara
-./build.sh /Applications
+./build.sh /Applications                  # macOS: Mistara.app
+swift build -c release --product mistara  # Linux: .build/release/mistara
 ```
 
 To update, run `git pull` and then `./build.sh /Applications` again.
@@ -96,8 +108,10 @@ A preview can fix a setting in its own code, such as `AppTheme(darkTheme = true)
 
 ## The command line
 
+On Linux the same commands are the `mistara` binary; the window, and saving a picture with `--sheet`, are macOS-only there (`--sheet` says so and exits 2).
+
 ```sh
-alias mistara=/Applications/Mistara.app/Contents/MacOS/Mistara
+alias mistara=/Applications/Mistara.app/Contents/MacOS/Mistara   # on Linux: the mistara binary from the archive
 
 mistara review . PostCards                         # render one Kotlin file and report
 mistara review . PostCards --against ../main       # what changed since another worktree or clone
@@ -203,7 +217,7 @@ Some things are left out, because nobody can fix them in the place that is named
 - the gaps inside a part of a library, such as a Material `Snackbar`, the room that a Material control keeps around itself for its touch area, and the room above an `OutlinedTextField` for its label
 - the contrast of what is disabled, as in [WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 
-Only one render runs at a time on a Mac, across all windows and agents. Pictures are kept in `~/Library/Caches/Mistara`, one folder per project; the environment variable `MISTARA_CACHE` names another folder. Versions with other settings go through the Mac's temporary folder first. Those of [another Mac](#render-on-another-mac) go to a folder of their own, which no render reads.
+Only one render runs at a time on a machine, across all windows and agents. Pictures are kept in `~/Library/Caches/Mistara` on a Mac and `~/.cache/mistara` on Linux (`$XDG_CACHE_HOME` counts), one folder per project; the environment variable `MISTARA_CACHE` names another folder. Versions with other settings go through the temporary folder first. Those of [another Mac](#render-on-another-mac) go to a folder of their own, which no render reads.
 
 ### Fast renders
 
@@ -223,7 +237,7 @@ Gradle does the render when another file could be affected, or when Mistara cann
 
 The renderer keeps the classes it has read. When Gradle has built a module again, also outside Mistara, Mistara makes it let go of them first (`android preview release`), so the picture shows the new code. That render takes about ten seconds more.
 
-The compiler is `Compile.java`. It runs on the Java of the Mac (17 or newer) with the compiler that Gradle downloaded for the project, takes about 600 MB of memory, and ends after ten minutes without work.
+The compiler is `Compile.java`. It runs on a Java of 17 or newer with the compiler that Gradle downloaded for the project, takes about 600 MB of memory, and ends after ten minutes without work.
 
 It does not see one kind of mistake: a change that breaks the build of a file you did not touch, such as a type that becomes nullable. The picture is right for the changed files, and the project's own build finds the rest.
 
@@ -237,7 +251,7 @@ defaults write local.mistara hostApp /path/to/Mistara.app              # where M
 defaults write local.mistara repo /path/to/project                     # on that Mac: the project to list
 ```
 
-Run `ssh my-mac` once in Terminal first, to accept the host. Keep the same version of Mistara on both Macs.
+Run `ssh my-mac` once in Terminal first, to accept the host. Keep the same version of Mistara on both Macs. On Linux there are no `defaults`: `MISTARA_HOST`, `MISTARA_HOST_APP` and `MISTARA_REPO` say the same, and the machine on the other end runs the Linux `mistara`.
 
 ## Limits
 
@@ -286,23 +300,25 @@ For a security problem use **Report a vulnerability** on the Security tab of the
 
 Pull requests are welcome. Say what was wrong before, keep one subject per pull request, add a line to `test.sh` that fails without the change, and one to `CHANGELOG.md`.
 
-`./test.sh` builds Mistara and checks it against the small project and pictures in `test/`. It needs no Android tools, and GitHub runs it on every pull request.
+`./test.sh` builds Mistara (`Mistara.app` on a Mac, the `mistara` command on Linux; `MISTARA_BIN` names a binary to use instead) and checks it against the small project and pictures in `test/`. It needs no Android tools, and GitHub runs it on every pull request, on macOS and on Linux.
 
-`test/same.sh <project> <File> [options]` renders a file the fast way and with Gradle, and compares every picture and tree. It needs `jq`. Run it after an edit in the project, and after every change to `Quick.swift` or `Compile.java`.
+`test/same.sh <project> <File> [options]` renders a file the fast way and with Gradle, and compares every picture and tree. It needs `jq`. Run it after an edit in the project, and after every change to `Sources/MistaraCore/Quick.swift` or `Resources/Compile.java`.
 
 | File | Holds |
 |---|---|
-| `Settings.swift` | `mistara.json` and its defaults |
-| `Measure.swift` | The tree and the measuring |
-| `Kotlin.swift` | Which class and function a preview is, read from the source |
-| `Machine.swift` | Finding previews, the other Mac |
-| `Renderer.swift` | Running `android preview`, the cache |
-| `Quick.swift`, `Compile.java` | Renders without Gradle: what to compile, and the compiler that stays warm |
-| `Options.swift` | Versions with other settings, and the generated file |
-| `Review.swift` | The command line, the text report and the contrast |
-| `Mistara.swift` | The state of the window |
-| `Look.swift` | The window |
-| `Sheet.swift` | The red marks, the sheet and the options panel |
+| `Sources/MistaraCore/Settings.swift` | `mistara.json` and its defaults |
+| `Sources/MistaraCore/Measure.swift` | The tree and the measuring |
+| `Sources/MistaraCore/Kotlin.swift` | Which class and function a preview is, read from the source |
+| `Sources/MistaraCore/Machine.swift` | Finding previews, the other Mac |
+| `Sources/MistaraCore/Renderer.swift` | Running `android preview`, the cache |
+| `Sources/MistaraCore/Quick.swift`, `Resources/Compile.java` | Renders without Gradle: what to compile, and the compiler that stays warm |
+| `Sources/MistaraCore/Options.swift` | Versions with other settings, and the generated file |
+| `Sources/MistaraCore/Review.swift` | The command line, the text report and the contrast |
+| `Sources/MistaraCore/Bitmap.swift`, `Sources/CStbImage/` | A picture as pixels: ImageIO on a Mac, stb_image on Linux |
+| `Sources/MistaraCore/Platform.swift` | Paths, tools and JDKs on a Mac and on Linux |
+| `Sources/MistaraApp/Mistara.swift` | The state of the window |
+| `Sources/MistaraApp/Look.swift` | The window |
+| `Sources/MistaraApp/Sheet.swift` | The red marks, the sheet and the options panel |
 
 ## License
 

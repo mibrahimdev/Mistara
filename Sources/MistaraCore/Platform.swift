@@ -33,7 +33,7 @@ enum Platform {
 
     /// The folder of caches and renders: `MISTARA_CACHE`, else the system's cache folder for Mistara.
     static var cacheDirectory: URL {
-        if let given = ProcessInfo.processInfo.environment["MISTARA_CACHE"] { return URL(fileURLWithPath: given) }
+        if let given = ProcessInfo.processInfo.environment["MISTARA_CACHE"], !given.isEmpty { return URL(fileURLWithPath: given) }
         #if os(macOS)
         return URL(fileURLWithPath: home + "/Library/Caches/Mistara")
         #else

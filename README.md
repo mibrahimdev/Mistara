@@ -127,6 +127,22 @@ mistara help
 
 `review` prints gaps off the scale, small touch areas, buttons that are cut off or squeezed, texts that do not fit, elements that TalkBack has no name for, text contrast under 4.5, and what changed, each with its file and line. It exits with 0 when nothing is off, 1 when something is, and 2 when it could not render or could not check everything. Then a line says why: it starts with NOT RENDERED or NOT CHECKED, or it names the file, the preview or the option that Mistara does not know.
 
+### On Linux, in pictures
+
+Captured from the packaged `mistara` binary on Linux x86_64 (Swift 6.1.2 build, standard library linked in — no Swift toolchain needed to run it):
+
+![mistara check on a folder of pictures: a gap off the scale, a small touch target and low contrast, each with its file and line](docs/linux-check.png)
+
+![mistara review on a real Compose project: first the 10 dp gap it finds, then the same file edited to 12 dp rendering without Gradle in 2.0 s, then an options render at font 2 with nothing off](docs/linux-review.png)
+
+The preview it rendered, and the fixture suite at the end of a run:
+
+![The rendered CardPreview: the words Hello and World with the gap between them](docs/linux-preview.png)
+
+![./test.sh on Linux: the last checks are ok, including the Linux ones for --sheet, a packaged binary and the XDG cache folder](docs/linux-tests.png)
+
+Verified end to end on Linux: `./test.sh` passes all 72 checks, with picture readings (contrast included) byte-for-byte the same as on a Mac; a real project (Gradle 9.8.0, Android Gradle plugin 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, `android` 1.1.17205650, JDK 17) renders through Gradle, then renders again without Gradle after an edit, and `test/same.sh` finds the fast and Gradle pictures and trees the same. Each release is built and smoke-tested for Linux x86_64 and arm64 by GitHub Actions (see `.github/workflows/release.yml`); arm64 hardware and a fully static (musl) binary are still to be tried.
+
 When two files have the same name, name one by its path in the project, as the message shows it.
 
 For an agent, put this in the project's `AGENTS.md`:

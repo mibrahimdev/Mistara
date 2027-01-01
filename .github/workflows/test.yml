@@ -9,11 +9,20 @@ concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  test-macos:
     # A Mac runner costs money in a private repository.
     if: ${{ !github.event.repository.private }}
     runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - run: ./test.sh
+  test-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.1.2"
       - run: ./test.sh

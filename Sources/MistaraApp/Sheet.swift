@@ -1,5 +1,6 @@
 // Many previews on one canvas, and the panel that chooses their options.
 import AppKit
+import MistaraCore
 import SwiftUI
 
 /// The red grid, the gaps, the touch areas and what TalkBack has no name for, in one picture. `grid`: its step in dp, nil for no grid.

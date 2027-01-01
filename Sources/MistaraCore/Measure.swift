@@ -1,28 +1,67 @@
 // Mistara: shows Compose previews and measures their spacing against the scale of the project.
 // Input: folders made by `android preview render --component-tree` (PNG + JSON).
-import AppKit
-import SwiftUI
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // MARK: model (all lengths in dp)
 
-struct Box: Hashable {
-    var l, t, r, b: Double
-    var w: Double { r - l }
-    var h: Double { b - t }
-    var rect: CGRect { CGRect(x: l, y: t, width: w, height: h) }
+/// A size in dp. The window's own CGSize is made from it where it draws.
+public struct Size: Equatable {
+    public var width: Double, height: Double
+    init(width: Double, height: Double) { (self.width, self.height) = (width, height) }
+}
+
+/// What an element's semantics say, as one comparable text: the same meaning on macOS and Linux,
+/// where a bridged NSDictionary does not exist.
+struct SemanticsValue: Equatable {
+    let canonical: String, count: Int
+    init(_ sem: [String: Any]) {
+        count = sem.count
+        canonical = SemanticsValue.render(sem)
+    }
+    private static func render(_ v: Any) -> String {
+        switch v {
+        case let d as [String: Any]: return "{" + d.keys.sorted().map { "\($0)=\(render(d[$0]!))" }.joined(separator: ",") + "}"
+        case let a as [Any]: return "[" + a.map(render).joined(separator: ",") + "]"
+        case let s as String: return "\"\(s)\""
+        case let n as NSNumber: return String(cString: n.objCType) == "c" ? (n.boolValue ? "true" : "false") : "\(n.doubleValue)"
+        default: return "\(v)"
+        }
+    }
+}
+
+public struct Box: Hashable {
+    public var l, t, r, b: Double
+    public var w: Double { r - l }
+    public var h: Double { b - t }
+    public var midX: Double { (l + r) / 2 }
+    public var midY: Double { (t + b) / 2 }
     func cut(_ o: Box) -> Box { Box(l: max(l, o.l), t: max(t, o.t), r: min(r, o.r), b: min(b, o.b)) }
     func union(_ o: Box) -> Box { Box(l: min(l, o.l), t: min(t, o.t), r: max(r, o.r), b: max(b, o.b)) }
-    func has(_ p: CGPoint) -> Bool { p.x >= l && p.x < r && p.y >= t && p.y < b }
+    public func has(x: Double, y: Double) -> Bool { x >= l && x < r && y >= t && y < b }
 }
+
+#if canImport(CoreGraphics)
+// The window's geometry, kept out of the core model.
+extension Box {
+    public var rect: CGRect { CGRect(x: l, y: t, width: w, height: h) }
+    public func has(_ p: CGPoint) -> Bool { has(x: p.x, y: p.y) }
+}
+extension Size {
+    public var cgSize: CGSize { CGSize(width: width, height: height) }
+}
+#endif
 
 struct Pad: Equatable { var l = 0.0, t = 0.0, r = 0.0, b = 0.0 }
 
-final class Node {
-    let name: String, box: Box, kids: [Node], place: String, label: String
+public final class Node {
+    public let name: String, box: Box, kids: [Node], place: String, label: String
     var pad = Pad()
     /// How much smaller it is drawn than its code asks for: a picture of a screen has a density of its own, which the tree does not say.
     private(set) var scale = 1.0
-    let free: Bool, touch: Box?, clickable: Bool, role: String
+    public let free: Bool, touch: Box?, clickable: Bool, role: String
     /// It speaks for its parts, and TalkBack stops at it alone.
     let merges: Bool
     /// People can press it or type in it, and TalkBack gets to it.
@@ -38,7 +77,7 @@ final class Node {
     private let wraps: Bool
     /// TalkBack does not get to anything inside. `cleared`: it still reads the element itself.
     let clear: Bool, cleared: Bool
-    private let named: Bool, meaning: NSDictionary
+    private let named: Bool, meaning: SemanticsValue
     let disabled: Bool
     /// It draws words: a text, or what is typed in a field.
     let writes: Bool
@@ -75,7 +114,7 @@ final class Node {
         let words = [sem["contentDescription"], sem["text"]].compactMap { $0 }.map { "\($0)" }
         label = words.first ?? ""
         role = sem["role"] as? String ?? ""
-        meaning = sem as NSDictionary
+        meaning = SemanticsValue(sem)
         merges = sem["mergingSemantics"] != nil
         named = words.contains { !$0.allSatisfy(\.isWhitespace) }
         disabled = sem["disabled"] != nil
@@ -205,32 +244,36 @@ func grid(_ n: Node) -> (lines: [[Node]], across: Bool)? {
     return nil
 }
 
-enum Grade { case good, off, key }
+public enum Grade { case good, off, key }
 
-struct Space: Identifiable, Hashable {
-    let id = UUID()
-    let box: Box, value: Double, kind: String, name: String, place: String, grade: Grade
-    var text: String { value == value.rounded() ? "\(Int(value))" : String(format: "%.1f", value) }
+public struct Space: Identifiable, Hashable {
+    public let id = UUID()
+    public let box: Box, value: Double, kind: String, name: String, place: String, grade: Grade
+    public var text: String { value == value.rounded() ? "\(Int(value))" : String(format: "%.1f", value) }
 }
 
-struct Target: Identifiable { let id = UUID(); let box: Box, name: String, place: String; var why = "" }
+public struct Target: Identifiable {
+    public let id = UUID()
+    public let box: Box, name: String, place: String
+    public var why = ""
+}
 
-struct Report {
-    var spaces: [Space] = [], targets: [Target] = []
+public struct Report {
+    public var spaces: [Space] = [], targets: [Target] = []
     /// What people can press or type in, and TalkBack has no name for.
-    var silent: [Target] = []
+    public var silent: [Target] = []
     /// What people can press, and the window or the room around it leaves only a part of.
-    var cut: [Target] = []
+    public var cut: [Target] = []
     /// Texts that break inside a word, end in "…" or are cut. Nil: this render did not ask the texts.
-    var texts: [Target]?
-    var unfit: [Target] { cut + (texts ?? []) }
+    public var texts: [Target]?
+    public var unfit: [Target] { cut + (texts ?? []) }
     /// Gaps off the scale that the project accepts.
-    var accepted = 0
-    var off: [Space] { spaces.filter { $0.grade == .off } }
+    public var accepted = 0
+    public var off: [Space] { spaces.filter { $0.grade == .off } }
 }
 
 /// One px of the picture is the tolerance, because Compose rounds each edge to a whole px.
-func measure(_ root: Node, px: Double, _ size: CGSize, _ standard: Settings) -> Report {
+func measure(_ root: Node, px: Double, _ size: Size, _ standard: Settings) -> Report {
     var out = Report(), seen = Set<String>(), told = Set<ObjectIdentifier>()
     /// `room`: how much of the space may be room that a control keeps for its touch area.
     func add(_ b: Box, _ v: Double, _ kind: String, _ n: Node, keys: Bool, exact: Bool, room: Double = 0) {
@@ -338,39 +381,44 @@ func measure(_ root: Node, px: Double, _ size: CGSize, _ standard: Settings) -> 
     return out
 }
 
-final class Frame: Identifiable {
-    let id: String, file: String, title: String, folder: String, png: URL
-    let image: CGImage, size: CGSize, perDp: Double
-    let root: Node?, report: Report, standard: Settings
+public final class Frame: Identifiable {
+    public let id: String, file: String, title: String, folder: String, png: URL
+    /// The picture as the window draws it. CoreGraphics only; the command line reads `bitmap`.
+    #if canImport(CoreGraphics)
+    public let image: CGImage
+    #endif
+    let bitmap: Bitmap
+    public let size: Size, perDp: Double
+    public let root: Node?, report: Report, standard: Settings
     /// What the tree says at all: its density, a text, and the words of a text.
     let dense: Bool, hasText: Bool, hasMeaning: Bool
     /// What is not as `android` wrote it when Mistara was made. Then a check can find nothing and mean nothing.
-    let strange: [String]
+    public let strange: [String]
     /// The folder of the project in the cache.
-    var home: String { String(folder.prefix { $0 != "/" }) }
+    public var home: String { String(folder.prefix { $0 != "/" }) }
     /// Whose picture this is: "feature-a", or "feature-a, before".
-    var side: String {
+    public var side: String {
         let c = folder.components(separatedBy: "/")
         guard c.count > 1, ["now", "before", "options"].contains(c[1]) else { return c[0] }
         return (c[0].components(separatedBy: "~").first ?? c[0]) + (c[1] == "before" ? ", before" : "")
     }
 
     init?(_ png: URL, under base: URL, _ standard: Settings) {
-        guard let src = CGImageSourceCreateWithURL(png as CFURL, nil), var img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
         let json = png.deletingPathExtension().appendingPathExtension("json")
         let j = (try? Data(contentsOf: json)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        guard let bitmap = Bitmap(path: png, cropWidth: j?["width"] as? Int, cropHeight: j?["height"] as? Int) else { return nil }
         // shortcut: a picture with no tree is read as 420 dpi, a common phone density.
         let dpi = (j?["densityDpi"] as? Double).flatMap { $0 > 0 ? $0 : nil }, q = (dpi ?? 420) / 160
-        if let w = j?["width"] as? Int, let h = j?["height"] as? Int, w <= img.width, h <= img.height, (w, h) != (img.width, img.height) {
-            img = img.cropping(to: CGRect(x: 0, y: 0, width: w, height: h)) ?? img
-        }
         // A very large picture is saved smaller than the tree says.
-        perDp = (j?["width"] as? Double).map { $0 > Double(img.width) ? q * Double(img.width) / $0 : q } ?? q
+        perDp = (j?["width"] as? Double).map { $0 > Double(bitmap.width) ? q * Double(bitmap.width) / $0 : q } ?? q
         self.png = png
         id = png.path
         file = png.lastPathComponent
-        image = img
-        size = CGSize(width: Double(img.width) / perDp, height: Double(img.height) / perDp)
+        self.bitmap = bitmap
+        #if canImport(CoreGraphics)
+        image = bitmap.cgImage
+        #endif
+        size = Size(width: Double(bitmap.width) / perDp, height: Double(bitmap.height) / perDp)
         let tops = (j?["components"] as? [[String: Any]]) ?? (j?["components"] as? [String: Any]).map { [$0] } ?? []
         let top = tops.first.flatMap { Node($0, q, nil, standard) }, all = size
         root = top
@@ -402,7 +450,10 @@ final class Frame: Identifiable {
             if part[4] == Options.noRoom {
                 func around(_ n: Node) {
                     // The tree gives the box inside the padding of a layout, and Compose the one around it.
-                    let far = [Pad(), n.pad].map { p in abs(n.box.l - p.l - box.l) + abs(n.box.t - p.t - box.t) + abs(n.box.r + p.r - box.r) + abs(n.box.b + p.b - box.b) }.min()!
+                    func distance(_ p: Pad) -> Double {
+                        abs(n.box.l - p.l - box.l) + abs(n.box.t - p.t - box.t) + abs(n.box.r + p.r - box.r) + abs(n.box.b + p.b - box.b)
+                    }
+                    let far = [Pad(), n.pad].map(distance).min()!
                     if !n.place.isEmpty, far < 1 || far <= best?.far ?? .infinity { best = (far, n) }
                     n.kids.forEach(around)
                 }
@@ -435,27 +486,26 @@ final class Frame: Identifiable {
         return name.allSatisfy(\.isNumber) ? String(s[..<cut.upperBound].dropLast()) : String(name)
     }
 
-    static func load(_ base: URL) -> [Frame] {
+    public static func load(_ base: URL) -> [Frame] {
         let all = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
         let pngs = all.filter { $0.pathExtension == "png" }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
         let standards = Dictionary(uniqueKeysWithValues: Set(pngs.map { $0.deletingLastPathComponent() }).map { ($0, Settings.above($0)) })
-        var out = [Frame?](repeating: nil, count: pngs.count)
-        let lock = NSLock()
-        DispatchQueue.concurrentPerform(iterations: pngs.count) { i in
-            let f = Frame(pngs[i], under: base, standards[pngs[i].deletingLastPathComponent()]!)
-            lock.withLock { out[i] = f }
-        }
-        return out.compactMap { $0 }
+        // One at a time: a picture decodes in milliseconds, and the order is the sorted one.
+        return pngs.compactMap { Frame($0, under: base, standards[$0.deletingLastPathComponent()]!) }
     }
 
-    func at(_ p: CGPoint) -> Node? {
+    public func at(x: Double, y: Double) -> Node? {
         var best: Node?
         func walk(_ n: Node) {
-            if n.box.has(p), n.box.w * n.box.h <= (best.map { $0.box.w * $0.box.h } ?? .infinity) { best = n }
+            if n.box.has(x: x, y: y), n.box.w * n.box.h <= (best.map { $0.box.w * $0.box.h } ?? .infinity) { best = n }
             n.kids.forEach(walk)
         }
         root.map(walk)
         return best
     }
+
+    #if canImport(CoreGraphics)
+    public func at(_ p: CGPoint) -> Node? { at(x: p.x, y: p.y) }
+    #endif
 }
 

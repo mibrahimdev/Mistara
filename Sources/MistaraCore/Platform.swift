@@ -176,8 +176,10 @@ enum Platform {
     /// The major version of a `java` binary, from its `-version` line. Nil when it cannot be read.
     static func javaVersion(_ java: String) -> Int? {
         let text = runForOutput(java, ["-version"])
-        guard let open = text.firstIndex(of: "\""), let close = text[open...].firstIndex(of: "\"") else { return nil }
-        return Int(text[text.index(after: open)..<close].prefix(while: \.isNumber))
+        guard let open = text.firstIndex(of: "\"") else { return nil }
+        let rest = text[text.index(after: open)...]
+        guard let close = rest.firstIndex(of: "\"") else { return nil }
+        return Int(rest[..<close].prefix(while: \.isNumber))
     }
 
     private static func runForOutput(_ tool: String, _ args: [String]) -> String {

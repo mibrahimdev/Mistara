@@ -1,5 +1,12 @@
 // Runs Google's `android preview` on a project, and puts the pictures and trees in the cache.
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
 
 enum Renderer {
     /// Renders previews as they are written, and keeps the previous pictures as "before".
@@ -102,9 +109,10 @@ enum Renderer {
     /// Moves the picture of a call, its tree and its texts to where they are looked for. False: it has no picture.
     private static func keep(_ i: Int, _ file: (Int, String) -> URL?, _ base: URL) throws -> Bool {
         guard let png = file(i, ".png"), let json = file(i, ".json") else { return false }
-        try FileManager.default.moveItem(at: png, to: base.appendingPathExtension("png"))
-        try FileManager.default.moveItem(at: json, to: base.appendingPathExtension("json"))
-        if let txt = file(i, ".txt") { try? FileManager.default.moveItem(at: txt, to: base.appendingPathExtension("txt")) }
+        // The work folder is in the system temporary folder, which can be another filesystem than the cache.
+        try Platform.moveOrCopy(from: png, to: base.appendingPathExtension("png"))
+        try Platform.moveOrCopy(from: json, to: base.appendingPathExtension("json"))
+        if let txt = file(i, ".txt") { try? Platform.moveOrCopy(from: txt, to: base.appendingPathExtension("txt")) }
         return true
     }
 
@@ -157,13 +165,15 @@ enum Renderer {
         return (standard, out)
     }
 
-    /// One render at a time on this Mac, for all windows and agents. The system lets go of the lock when its holder ends, also after a crash.
+    /// One render at a time on this machine, for all windows and agents. The system lets go of the lock when its holder ends, also after a crash.
     private static func alone(_ begun: () -> Void, _ work: () async throws -> Void) async throws -> (seconds: Double, error: String?) {
-        let path = NSHomeDirectory() + "/Library/Caches/Mistara.lock", lock = Darwin.open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
-        guard lock >= 0 else { throw Settings.Bad(why: "No lock file \(path): \(String(cString: strerror(errno)))") }
+        let file = Platform.lockFile
+        Platform.ensureParent(of: file)
+        let lock = open(file.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+        guard lock >= 0 else { throw Settings.Bad(why: "No lock file \(file.path): \(String(cString: strerror(errno)))") }
         defer { close(lock) }
         if flock(lock, LOCK_EX | LOCK_NB) != 0 {
-            if CommandLine.arguments.dropFirst().first == "review" { FileHandle.standardError.write(Data("Waiting: another render runs on this Mac.\n".utf8)) }
+            if CommandLine.arguments.dropFirst().first == "review" { FileHandle.standardError.write(Data("Waiting: another render runs on this \(Platform.isMacOS ? "Mac" : "machine").\n".utf8)) }
             await Task.detached { while flock(lock, LOCK_EX) != 0, errno == EINTR {} }.value
         }
         let clock = Date()
@@ -176,25 +186,27 @@ enum Renderer {
 
     /// `android preview <args>` in the project.
     private static func android(_ args: [String], _ tree: String, _ standard: Settings) async throws -> String {
-        let fm = FileManager.default, home = NSHomeDirectory()
+        let fm = FileManager.default
         var env = ProcessInfo.processInfo.environment
-        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(home)/.local/bin:\(env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")"
-        guard let tool = env["PATH"]!.split(separator: ":").map({ "\($0)/android" }).first(where: { fm.isExecutableFile(atPath: $0) }) else {
-            throw Settings.Bad(why: "This Mac has no `android` command. Run `brew install --cask android-cli` in Terminal, then render again.")
+        env["PATH"] = Platform.augmentedPath
+        guard let tool = Platform.findTool("android") else {
+            throw Settings.Bad(why: "This \(Platform.isMacOS ? "Mac" : "machine") has no `android` command. \(Platform.androidInstallHint)")
         }
-        // From Finder or SSH there is no JAVA_HOME: use the Java of Android Studio when the Mac has no other.
-        let studio = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+        // From Finder or SSH there is no JAVA_HOME: find the JDK the system offers, Android Studio's included.
         if let java = env["JAVA_HOME"] {
             guard fm.isExecutableFile(atPath: java + "/bin/java") else { throw Settings.Bad(why: "JAVA_HOME is \(java), and there is no Java there. Set it to a JDK the project can build with, or run `unset JAVA_HOME`.") }
-        } else if await Machine.run("/usr/libexec/java_home", []).code != 0 {
-            guard fm.fileExists(atPath: studio) else { throw Settings.Bad(why: "This Mac has no JDK, and the build needs one. Install Android Studio, which brings one, or a JDK such as `brew install --cask temurin`.") }
-            env["JAVA_HOME"] = studio
+        } else if let home = Platform.findJavaHome() {
+            env["JAVA_HOME"] = home
+        } else {
+            throw Settings.Bad(why: Platform.isMacOS
+                ? "This Mac has no JDK, and the build needs one. Install Android Studio, which brings one, or a JDK such as `brew install --cask temurin`."
+                : "This machine has no JDK, and the build needs one. Install a JDK 17 or newer, such as Temurin from adoptium.net, or Android Studio, which brings one.")
         }
-        env["ANDROID_HOME"] = env["ANDROID_HOME"] ?? "\(home)/Library/Android/sdk"
+        env["ANDROID_HOME"] = env["ANDROID_HOME"] ?? Platform.androidHome
         let r = await Machine.run(tool, ["preview"] + args, in: tree, env: env)
         guard r.code != 0 else { return r.out }
         // Only an `android` without the preview command answers like this.
-        if r.out.contains("Usage: android [") || r.out.contains("is not a valid command") { throw Settings.Bad(why: "The `android` command on this Mac is too old: it has no `preview render`. Run `android update` in Terminal, then render again.") }
+        if r.out.contains("Usage: android [") || r.out.contains("is not a valid command") { throw Settings.Bad(why: "The `android` command on this \(Platform.isMacOS ? "Mac" : "machine") is too old: it has no `preview render`. Run `android update` in Terminal, then render again.") }
         let dir = tree + standard.module.replacingOccurrences(of: ":", with: "/")
         throw Settings.Bad(why: reason(r.out) + (fm.fileExists(atPath: dir) ? "" : "\nThis project has no \(standard.module). Name its app module in \(Settings.file): {\"module\": \":name\"}"))
     }

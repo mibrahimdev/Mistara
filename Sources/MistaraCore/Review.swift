@@ -1,11 +1,30 @@
 // The command line: what the window asks a Mac for, and the text report for an agent, so nobody has to read a picture.
-import AppKit
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
 
-enum Command {
+/// How a sheet picture is saved, set by the app (the window draws it). Nil on Linux, where there is no window.
+public enum SheetSaver {
+    public static var save: (@Sendable ([Frame], String, URL) async -> Bool)?
+    /// Whether this build can draw a sheet at all.
+    public static let supported: Bool = {
+        #if canImport(SwiftUI)
+        return true
+        #else
+        return false
+        #endif
+    }()
+}
+
+public enum Command {
     /// One source of truth (Version.swift / VERSION), so `--version` works outside a bundle too.
-    static let version = MistaraVersion.current
-    static let help = """
+    public static let version = MistaraVersion.current
+    public static let help = """
     A <project> is a folder with a gradlew, such as `.`
     Mistara review <project> <File> [Preview ...] [--against <project>] [--outline] [--keep] [--sheet file.png] [options]
         Renders the previews of one Kotlin file and prints what is off, as text.
@@ -23,7 +42,7 @@ enum Command {
     Mistara --version
     """
 
-    static let all: [String: @Sendable ([String]) async -> Int32] = [
+    public static let all: [String: @Sendable ([String]) async -> Int32] = [
         "--version": { _ in print("Mistara \(version)"); return 0 },
         "help": { _ in print(help); return 0 }, "--help": { _ in print(help); return 0 }, "-h": { _ in print(help); return 0 },
         "trees": { a in
@@ -99,7 +118,7 @@ enum Command {
             let link = (try? String(contentsOfFile: "\(t)/.git", encoding: .utf8))?.dropFirst("gitdir: ".count).trimmingCharacters(in: .whitespacesAndNewlines)
             return (try? fm.attributesOfItem(atPath: "\(link ?? "\(t)/.git")/index"))?[.modificationDate] as? Date ?? .distantPast
         }
-        let all = await Machine.run("/usr/bin/git", ["-C", project, "worktree", "list", "--porcelain"]).out.split(separator: "\n").filter { $0.hasPrefix("worktree ") }
+        let all = await Machine.run(Platform.findTool("git") ?? "git", ["-C", project, "worktree", "list", "--porcelain"]).out.split(separator: "\n").filter { $0.hasPrefix("worktree ") }
             .map { String($0.dropFirst(9)) }.filter { fm.fileExists(atPath: "\($0)/gradlew") }
         return all.isEmpty ? [project] : all.map { ($0, used($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
     }
@@ -122,6 +141,7 @@ enum Command {
         let o: Options
         do { o = try Options.take(&names) } catch { print((error as? Settings.Bad)?.why ?? "\(error)"); return 2 }
         if let i = names.firstIndex(of: "--sheet"), i + 1 < names.count { sheet = names[i + 1]; names.removeSubrange(i...i + 1) }
+        if sheet != nil, !SheetSaver.supported { print("--sheet is not supported on Linux yet."); return 2 }
         if let i = names.firstIndex(of: "--against"), i + 1 < names.count { against = tree(names[i + 1]); names.removeSubrange(i...i + 1) }
         let outline = names.contains("--outline"), keep = names.contains("--keep")
         names.removeAll(where: ["--outline", "--keep", "--gradle"].contains)
@@ -150,9 +170,9 @@ enum Command {
         print((["\(s.module) \(s.name)"] + o.classes).joined(separator: "\n"))
         if let old = Quick.old(t, Machine.cache.appending(path: Machine.folder(t))) { print("NOTE \(old)") }
         let code = findings(now, asked: !o.empty)
-        if against != nil || o.empty { changes(now, against.map { load($0, part) } ?? load(t, "before"), against.map { ($0 as NSString).lastPathComponent } ?? "last render") }
+        if against != nil || o.empty { changes(now, against.map { load($0, part) } ?? load(t, "before"), against.map { Platform.lastComponent($0) } ?? "last render") }
         if let sheet {
-            guard await SheetPicture.save(now, title: "\(s.name) · \((t as NSString).lastPathComponent)", to: URL(fileURLWithPath: sheet)) else { print("The sheet was not saved: \(sheet)"); return 2 }
+            guard let save = SheetSaver.save, await save(now, "\(s.name) · \(Platform.lastComponent(t))", URL(fileURLWithPath: sheet)) else { print("The sheet was not saved: \(sheet)"); return 2 }
             print("SHEET \(sheet)")
         }
         if outline { now.forEach { f in print("\nOUTLINE \(f.title)"); f.root.map { show($0, nil, 0) } } }
@@ -173,7 +193,7 @@ enum Command {
             for t in f.report.targets { small[String(format: "%.0fx%.0f ", t.box.w, t.box.h) + "\(t.name) \(t.place)", default: []].append(f.title) }
             for t in f.report.silent { silent["\(t.name) \(t.place)", default: []].append(f.title) }
             for t in f.report.cut { cut["\(t.name): \(t.why) \(t.place)", default: []].append(f.title) }
-            let contrast = Pixels(f.image)?.faint(f)
+            let contrast = Pixels(f.bitmap)?.faint(f)
             for c in contrast?.faint ?? [] { faint[c, default: []].append(f.title) }
             for c in contrast?.unseen ?? [] { unseen[f.title, default: []].insert(c) }
         }
@@ -206,7 +226,8 @@ enum Command {
 
     static func show(_ d: [String: [String]], of all: Int) {
         for (k, v) in d.sorted(by: { ($1.value.count, $0.key) < ($0.value.count, $1.key) }) {
-            let who = NSOrderedSet(array: v).array as! [String]
+            var seen: Set<String> = [], who: [String] = []
+            for x in v where seen.insert(x).inserted { who.append(x) }
             print("  \(k) | " + (who.count == all && all > 1 ? "all" : who.prefix(4).joined(separator: "; ") + (who.count > 4 ? "; +\(who.count - 4)" : "")))
         }
     }
@@ -216,7 +237,7 @@ enum Command {
         var why: [String: [(title: String, x: Double, y: Double)]] = [:], seen: [String] = []
         for f in now {
             guard let o = old.first(where: { $0.file == f.file }) else { seen.append("\(f.title): new"); continue }
-            let diff = Diff.causes(o.root, f.root), pixels = Pixels(f.image).flatMap { p in Pixels(o.image).flatMap { p.differs(from: $0, f.perDp) } }
+            let diff = Diff.causes(o.root, f.root), pixels = Pixels(f.bitmap).flatMap { p in Pixels(o.bitmap).flatMap { p.differs(from: $0, f.perDp) } }
             if diff.isEmpty, pixels == nil, o.size == f.size { continue }
             diff.forEach { why[$0.what, default: []].append((f.title, $0.x, $0.y)) }
             seen.append("\(f.title): " + (o.size == f.size ? pixels ?? "same picture" : String(format: "%.0fx%.0f > %.0fx%.0f", o.size.width, o.size.height, f.size.width, f.size.height)))
@@ -274,15 +295,8 @@ enum Diff {
 struct Pixels {
     let w: Int, h: Int, b: [UInt8]
 
-    init?(_ i: CGImage) {
-        (w, h) = (i.width, i.height)
-        var raw = [UInt8](repeating: 0, count: i.width * i.height * 4)
-        let ok = raw.withUnsafeMutableBytes { p in
-            CGContext(data: p.baseAddress, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: i.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue).map { $0.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height)) } != nil
-        }
-        guard ok else { return nil }
-        b = raw
+    init?(_ bitmap: Bitmap) {
+        (w, h, b) = (bitmap.width, bitmap.height, bitmap.rgba)
     }
 
     func differs(from o: Pixels, _ q: Double) -> String? {

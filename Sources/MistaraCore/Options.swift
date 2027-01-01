@@ -2,13 +2,16 @@
 // generated Kotlin file calls the preview, and an init script adds that file to this one build.
 import Foundation
 
-struct Options: Equatable, Sendable {
-    var themes: [String] = [], screens: [String] = [], fonts: [Double] = [], locales: [String] = []
+public struct Options: Equatable, Sendable {
+    public init(themes: [String] = [], screens: [String] = [], fonts: [Double] = [], locales: [String] = []) {
+        (self.themes, self.screens, self.fonts, self.locales) = (themes, screens, fonts, locales)
+    }
+    public var themes: [String] = [], screens: [String] = [], fonts: [Double] = [], locales: [String] = []
 
     /// The screens of Google's @PreviewScreenSizes, in its order, and three it leaves out: a small phone, that phone held
     /// sideways, and a foldable held sideways, where a row beside a picture has the least room. Google's list also asks for the system bars, but `android preview render`
     /// does not draw them (tried with 1.1.17205650).
-    static let devices: [(name: String, spec: String)] = [
+    public static let devices: [(name: String, spec: String)] = [
         ("phone", "spec:width=411dp,height=891dp"),
         ("phone-landscape", "spec:width=411dp,height=891dp,orientation=landscape,dpi=420"),
         ("foldable", "spec:width=673dp,height=841dp"),
@@ -20,19 +23,19 @@ struct Options: Equatable, Sendable {
         ("foldable-landscape", "spec:width=673dp,height=841dp,orientation=landscape"),
     ]
     /// Narrow phones, then the first width of each other window size class.
-    static let widths = ["320", "360", "412", "600", "840", "1200", "1600"]
+    public static let widths = ["320", "360", "412", "600", "840", "1200", "1600"]
     /// Android's window size classes, each with its first dp:
     /// https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes
     static let widthClasses = [("compact", 0), ("medium", 600), ("expanded", 840), ("large", 1200), ("extra-large", 1600)]
     static let heightClasses = [("compact", 0), ("medium", 480), ("expanded", 900)]
     /// The windows on both sides of each limit, where a layout that follows the classes changes.
-    static let breakpoints = widthClasses.dropFirst().flatMap { ["\($0.1 - 1)x800", "\($0.1)x800"] } + ["891x479", "891x480", "411x899", "411x900"]
+    public static let breakpoints = widthClasses.dropFirst().flatMap { ["\($0.1 - 1)x800", "\($0.1)x800"] } + ["891x479", "891x480", "411x899", "411x900"]
     /// The sizes of Google's @PreviewFontScale.
-    static let scales = [0.85, 1, 1.15, 1.3, 1.5, 1.8, 2]
+    public static let scales = [0.85, 1, 1.15, 1.3, 1.5, 1.8, 2]
     /// More than this is a mistake, not a review.
-    static let most = 120
+    public static let most = 120
 
-    static let help = """
+    public static let help = """
         --dark, --light, --theme light,dark
         --devices  all screens, each with font 1 and 2: the check for a new or changed layout
         --breakpoints  windows on both sides of each limit of Android's window size classes: for a layout that changes at one
@@ -41,11 +44,11 @@ struct Options: Equatable, Sendable {
         --locale ar,en
     """
 
-    var empty: Bool { themes.isEmpty && screens.isEmpty && fonts.isEmpty && locales.isEmpty }
+    public var empty: Bool { themes.isEmpty && screens.isEmpty && fonts.isEmpty && locales.isEmpty }
     private static func plain(_ d: Double) -> String { String(format: "%g", d) }
 
     /// Takes the options out of a command line.
-    static func take(_ a: inout [String]) throws -> Options {
+    public static func take(_ a: inout [String]) throws -> Options {
         var o = Options(), rest: [String] = [], i = 0
         func values(_ flag: String) throws -> [String] {
             i += 1
@@ -94,7 +97,7 @@ struct Options: Equatable, Sendable {
     }
 
     /// Which of the chosen screens is in which window size class, one line for width and one for height.
-    var classes: [String] {
+    public var classes: [String] {
         func line(_ head: String, _ all: [(String, Int)], _ size: (String) -> Int?) -> String? {
             let by = Dictionary(grouping: screens.filter { size($0) != nil }) { s in all.lastIndex { $0.1 <= size(s)! }! }
             return by.isEmpty ? nil : "WINDOW \(head) " + by.sorted { $0.key < $1.key }.map { "\(all[$0.key].0): \($0.value.joined(separator: ", "))" }.joined(separator: " | ")
@@ -102,7 +105,7 @@ struct Options: Equatable, Sendable {
         return [line("width", Options.widthClasses) { Options.window($0)?.width }, line("height", Options.heightClasses) { Options.window($0)?.height }].compactMap { $0 }
     }
 
-    var args: [String] {
+    public var args: [String] {
         var a: [String] = []
         if !themes.isEmpty { a += ["--theme", themes.joined(separator: ",")] }
         if !screens.isEmpty { a += ["--screen", screens.joined(separator: ",")] }
@@ -113,10 +116,10 @@ struct Options: Equatable, Sendable {
 
     // MARK: versions
 
-    enum Axis: String, CaseIterable { case theme, screen, font, language }
-    typealias Picks = [Axis: String]
+    public enum Axis: String, CaseIterable { case theme, screen, font, language }
+    public typealias Picks = [Axis: String]
 
-    func values(_ x: Axis) -> [String] {
+    public func values(_ x: Axis) -> [String] {
         switch x {
         case .theme: themes
         case .screen: screens
@@ -126,7 +129,7 @@ struct Options: Equatable, Sendable {
     }
 
     /// Every combination of the chosen values.
-    var combinations: [Picks] {
+    public var combinations: [Picks] {
         Axis.allCases.reduce([Picks()]) { all, x in values(x).isEmpty ? all : all.flatMap { p in values(x).map { v in p.merging([x: v]) { $1 } } } }
     }
 
@@ -194,7 +197,7 @@ struct Options: Equatable, Sendable {
     }
 
     /// The pictures of versions in the order of the plan: by preview, then as chosen. Others keep their order.
-    static func sorted(_ frames: [Frame], _ previews: [String]) -> [Frame] {
+    public static func sorted(_ frames: [Frame], _ previews: [String]) -> [Frame] {
         func rank(_ f: Frame) -> (Int, Substring) { (previews.firstIndex { f.file.hasPrefix($0 + "_") } ?? .max, f.png.deletingPathExtension().lastPathComponent.suffix(10)) }
         return frames.first?.folder.contains("/options/") == true ? frames.sorted { rank($0) < rank($1) } : frames
     }

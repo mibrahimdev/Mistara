@@ -9,10 +9,10 @@ import Musl
 #endif
 
 /// One Kotlin file with previews, read from the source text, so the list needs no build.
-struct Source: Identifiable, Hashable, Codable {
-    let id: String, module: String, name: String, key: String, previews: [String]
+public struct Source: Identifiable, Hashable, Codable {
+    public let id: String, module: String, name: String, key: String, previews: [String]
     /// The class that Kotlin makes, and the function in it: of the file for "CardPreview", of a class or an object in it for "Cards.Dark.CardPreview".
-    func home(_ preview: String) -> (type: String, function: String) {
+    public func home(_ preview: String) -> (type: String, function: String) {
         let part = preview.components(separatedBy: "."), file = key.replacingOccurrences(of: "/", with: ".")
         return part.count == 1 ? (file, preview) : (file.components(separatedBy: ".").dropLast().map { $0 + "." }.joined() + part.dropLast().joined(separator: "$"), part.last!)
     }
@@ -66,7 +66,7 @@ struct Source: Identifiable, Hashable, Codable {
     }
 
     /// The time of the last saved Kotlin file.
-    static func newest(_ tree: String) -> Double? { walk(tree).filter { $0.path.hasSuffix(".kt") }.map(\.time).max() }
+    public static func newest(_ tree: String) -> Double? { walk(tree).filter { $0.path.hasSuffix(".kt") }.map(\.time).max() }
 
     /// The files with this name, or the one with this path in the project.
     static func named(_ name: String, in list: [Source]) -> [Source] {
@@ -74,9 +74,12 @@ struct Source: Identifiable, Hashable, Codable {
         return list.filter { [$0.id, $0.id.replacingOccurrences(of: ".kt", with: "")].contains(path) || $0.name == name }
     }
     /// Whether a picture belongs to one of these previews of this file: "Card_Two_0a1b2c3d_0.png" is of Card_Two when there is one, not of Card.
-    func owns(_ file: String, _ names: [String]) -> Bool {
+    public func owns(_ file: String, _ names: [String]) -> Bool {
         Set(previews + names).filter { file.hasPrefix($0 + "_") }.max { $0.count < $1.count }.map(names.contains) ?? false
     }
+
+    /// The list as JSON, decoded where the window can reach it without a cross-module Codable conformance.
+    public static func decode(_ text: String) -> [Source]? { try? JSONDecoder().decode([Source].self, from: Data(text.utf8)) }
 
     /// The name of every Kotlin file with its number of lines, the calls that take what is inside them away from TalkBack, as "Card.kt:12", and the ones that spread their parts.
     static func marks(_ path: String) -> (files: [String: Int], cleared: Set<String>, spread: Set<String>) {
@@ -141,17 +144,18 @@ struct Source: Identifiable, Hashable, Codable {
     }
 }
 
-struct Machine: Sendable {
+public struct Machine: Sendable {
+    public init(host: String?) { self.host = host }
     /// The project to list when none is open, and where a bare worktree name is looked up.
-    static let repo = Platform.userDefault("repo") ?? ""
-    static let cache = Platform.cacheDirectory
+    public static let repo = Platform.userDefault("repo") ?? ""
+    public static let cache = Platform.cacheDirectory
     /// This Mac, or another one: `defaults write local.mistara host <name or user@name>`.
-    static let chosen = Machine(host: Platform.userDefault("host"))
+    public static let chosen = Machine(host: Platform.userDefault("host"))
     /// Where Mistara is on the other Mac, a full path or one from its home folder: `defaults write local.mistara hostApp <path>/Mistara.app`.
     private static let there = Platform.userDefault("hostApp") ?? (Platform.isMacOS ? "/Applications/Mistara.app/Contents/MacOS/Mistara" : "mistara")
 
     /// The folder of a project in the cache: its name, and four digits from its path, because many projects are called "android".
-    static func folder(_ tree: String) -> String {
+    public static func folder(_ tree: String) -> String {
         let path = URL(fileURLWithPath: tree).resolvingSymlinksInPath().path
         return "\(Platform.lastComponent(path))~\(digits(path))"
     }
@@ -160,7 +164,7 @@ struct Machine: Sendable {
     static func digits(_ s: String) -> String { String(format: "%04x", hash(s) & 0xffff) }
     static func hash(_ s: String) -> UInt32 { s.utf8.reduce(2_166_136_261) { ($0 ^ UInt32($1)) &* 16_777_619 } }
 
-    let host: String?
+    public let host: String?
     /// One connection for all calls, kept two minutes. BatchMode: never waits for a password that nobody can type.
     /// Its socket is in ~/Library, which only this user can open. A folder that others can write to would let them take the connection.
     /// The name is short because a socket path has a limit of 104 characters.
@@ -171,7 +175,7 @@ struct Machine: Sendable {
                 "-o", "ControlMaster=auto", "-o", "ControlPath=\(socket.path)", "-o", "ControlPersist=120"]
     }()
 
-    func call(_ args: [String], line: @escaping @Sendable (String) -> Void = { _ in }) async -> (out: String, code: Int32) {
+    public func call(_ args: [String], line: @escaping @Sendable (String) -> Void = { _ in }) async -> (out: String, code: Int32) {
         guard let host else { return await Machine.run(Platform.executablePath, args, line: line) }
         let far = ([Machine.there] + args).map { "'\($0.replacingOccurrences(of: "'", with: "'\\''"))'" }.joined(separator: " ")
         return await Machine.run(Machine.ssh[0], Array(Machine.ssh.dropFirst()) + [host, far], line: line)
@@ -179,10 +183,10 @@ struct Machine: Sendable {
 
     /// Where the window reads pictures. Those of another Mac have a folder of their own: a render here runs classes and scripts
     /// from its cache, and must never find any that came from elsewhere.
-    var pictures: URL { host.map { Machine.cache.deletingLastPathComponent().appending(path: Machine.cache.lastPathComponent + "-from-\(Machine.digits($0))") } ?? Machine.cache }
+    public var pictures: URL { host.map { Machine.cache.deletingLastPathComponent().appending(path: Machine.cache.lastPathComponent + "-from-\(Machine.digits($0))") } ?? Machine.cache }
 
     /// Brings the pictures here, without links, which could point out of the folder. Nil when all is well.
-    func fetch() async -> String? {
+    public func fetch() async -> String? {
         guard let host else { return nil }
         let remote = Platform.isMacOS ? "Library/Caches/Mistara/" : ".cache/mistara/"
         let r = await Machine.run(Platform.findTool("rsync") ?? "/usr/bin/rsync", ["-rt", "--exclude=/*/quick", "--exclude=/*/generated", "--exclude=*.sock", "-e", Machine.ssh.joined(separator: " "),

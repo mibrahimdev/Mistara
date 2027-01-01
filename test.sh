@@ -3,6 +3,7 @@
 set -e
 here=${0:A:h}; $here/build.sh > /dev/null; m=$here/Mistara.app/Contents/MacOS/Mistara; bad=0
 same() { if [[ $2 == $3 ]]; then echo "ok    $1"; else echo "FAIL  $1"; diff <(print -r -- $3) <(print -r -- $2) || true; bad=1; fi }
+same "icon: the one that Info.plist names is in the app" "$(ls $here/Mistara.app/Contents/Resources/$(plutil -extract CFBundleIconFile raw $here/Mistara.app/Contents/Info.plist).icns | sed 's|.*/||')" Mistara.icns
 same "previews: plain, over more lines, on one line, own annotation; in a class, an object and a companion; none in a comment, a text or a function" "$($m list $here/test/project | grep -o '"previews":[^]]*]')" \
   '"previews":["PlainPreview","WideArgumentsPreview","OneLinePreview","OwnAnnotationPreview","SplitArgumentsPreview"]
 "previews":["TopPreview","Holder.ClassPreview","Holder.Inner.InnerPreview","Holder.Companion.CompanionPreview","LastPreview"]'

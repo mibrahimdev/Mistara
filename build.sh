@@ -4,7 +4,7 @@ set -e
 here=${0:A:h}; a=${1:-$here}/Mistara.app; mkdir -p $a/Contents/MacOS
 swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx14.0 $here/*.swift -o $a/Contents/MacOS/Mistara
 cat > $a/Contents/Info.plist <<P
-<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Mistara</string><key>CFBundleIdentifier</key><string>local.mistara</string><key>CFBundleName</key><string>Mistara</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0.0-beta.1</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>
+<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Mistara</string><key>CFBundleIdentifier</key><string>local.mistara</string><key>CFBundleName</key><string>Mistara</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0.1-alpha</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>
 P
 mkdir -p $a/Contents/Resources; cp $here/Compile.java $a/Contents/Resources/
 codesign -s - -f $a 2>/dev/null; echo $a

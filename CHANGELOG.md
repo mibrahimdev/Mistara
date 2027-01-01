@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1-alpha
+## 0.1.0
 
 The first public version, an alpha.
 

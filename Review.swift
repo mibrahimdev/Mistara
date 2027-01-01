@@ -3,8 +3,8 @@ import AppKit
 import Foundation
 
 enum Command {
-    /// build.sh writes it.
-    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    /// One source of truth (Version.swift / VERSION), so `--version` works outside a bundle too.
+    static let version = MistaraVersion.current
     static let help = """
     A <project> is a folder with a gradlew, such as `.`
     Mistara review <project> <File> [Preview ...] [--against <project>] [--outline] [--keep] [--sheet file.png] [options]

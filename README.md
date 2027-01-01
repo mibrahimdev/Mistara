@@ -1,4 +1,4 @@
-<img src="docs/icon.svg" width="128" alt="">
+![Mistara, مسطرة: measures Jetpack Compose previews on your Mac](docs/social.png)
 
 # Mistara
 

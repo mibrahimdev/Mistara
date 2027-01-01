@@ -2,6 +2,8 @@
 
 Mistara (المسطرة, "the ruler") is a small Mac app for reviewing Jetpack Compose UI. It renders the `@Preview` functions of a project and draws a grid over them. Gaps that are not on the project's spacing scale turn red. The same checks run from the command line and come back as text, so a coding agent can review UI without reading a picture.
 
+**Mistara is a beta.** Commands, settings and the report can still change, and a finding can be wrong: look before you change your UI. [Report what is wrong](#report-a-problem).
+
 ![The Mistara window](docs/window.png)
 
 The pictures on this page show JetNews from Google's [compose-samples](https://github.com/android/compose-samples), Copyright The Android Open Source Project, Apache 2.0.

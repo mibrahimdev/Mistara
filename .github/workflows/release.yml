@@ -98,6 +98,10 @@ jobs:
         with:
           swift-version: "6.1.2"
       - run: ./test.sh
+      # The archive must run on a machine with no Swift installed: link the standard library in.
+      # (glibc still comes from the system, so the floor is the runner's Ubuntu 24.04.)
+      - name: Build the packaged binary with the Swift standard library linked in
+        run: swift build -c release --static-swift-stdlib --product mistara
       - name: Package the command, Compile.java and the licence
         run: |
           stage="mistara-$VER-linux-$ARCH"

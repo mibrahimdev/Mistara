@@ -1,31 +1,32 @@
 // What a project calls standard: `mistara.json` beside its gradlew. Every key is optional.
 import Foundation
 
-struct Settings: Codable, Equatable, Sendable {
+public struct Settings: Codable, Equatable, Sendable {
+    public init() {}
     /// The allowed gaps, in dp.
-    var scale: [Double] = [2, 4, 8, 12, 16, 20, 24, 28, 32]
+    public var scale: [Double] = [2, 4, 8, 12, 16, 20, 24, 28, 32]
     /// The least size of a touch area: Android's minimum is 48 dp.
-    var touch = 48.0
+    public var touch = 48.0
     /// The Gradle module to render through. It must depend on the modules that hold the previews.
-    var module = ":app"
+    public var module = ":app"
     /// Kotlin files with sizes of their own, such as the keys of a keyboard: their gaps are not judged,
     /// and neither are rows of five or more boxes of one height, which are taken for keys.
-    var ownSizes: [String] = []
+    public var ownSizes: [String] = []
     /// The least height of a touch area in these files.
-    var ownTouch = 48.0
+    public var ownTouch = 48.0
     /// A wider gap is free space, not a chosen gap.
-    var widestGap = 32.0
+    public var widestGap = 32.0
     /// The languages to choose from in the window. Arabic also shows the layout from right to left.
-    var locales: [String] = ["en", "ar"]
+    public var locales: [String] = ["en", "ar"]
     /// Gaps off the scale that somebody approved: they are not listed again.
-    var accepted: [Accepted] = []
-    struct Accepted: Codable, Equatable, Sendable { let file: String, space: Double, why: String }
+    public var accepted: [Accepted] = []
+    public struct Accepted: Codable, Equatable, Sendable { public let file: String, space: Double, why: String }
     /// Not a key: the project's own Kotlin files, each with its number of lines. A render leaves them beside its pictures.
-    var files: [String: Int] = [:]
+    public var files: [String: Int] = [:]
     /// Not a key: the places ("Card.kt:12") where the project takes everything inside away from TalkBack. A tree does not show that.
-    var cleared: Set<String> = []
+    public var cleared: Set<String> = []
     /// Not a key: the places where a row spreads its parts over the room there is (`Arrangement.SpaceBetween`), so nobody chose the gap.
-    var spread: Set<String> = []
+    public var spread: Set<String> = []
     enum CodingKeys: String, CodingKey { case scale, touch, module, ownSizes, ownTouch, widestGap, locales, accepted }
 
     static let file = "mistara.json", names = "files.txt", silence = "cleared.txt", spreads = "spread.txt"

@@ -1,0 +1,164 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build for a dry run (empty: the one in VERSION)"
+        type: string
+        required: false
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify-version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      is_prerelease: ${{ steps.version.outputs.is_prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          raw="$INPUT_VERSION"
+          if [ -z "$raw" ]; then
+            if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
+              raw=$(cat VERSION)
+            else
+              raw="$GITHUB_REF_NAME"
+            fi
+          fi
+          if ! printf '%s' "$raw" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Not a version tag: $raw (expected vX.Y.Z or vX.Y.Z-suffix)" >&2; exit 1
+          fi
+          ver="${raw#v}"
+          declared=$(cat VERSION)
+          in_swift=$(sed -n 's/.*static let current = "\([^"]*\)".*/\1/p' Sources/MistaraCore/Version.swift)
+          if [ "$ver" != "$declared" ] || [ "$ver" != "$in_swift" ]; then
+            echo "Version mismatch: release $ver, VERSION $declared, Version.swift $in_swift. Bump all three together." >&2; exit 1
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          case "$ver" in *-*) echo "is_prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "is_prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+          echo "Releasing Mistara $ver"
+  build-macos:
+    needs: verify-version
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      VER: ${{ needs.verify-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./test.sh
+      - name: The app says the right version
+        run: |
+          got=$(./Mistara.app/Contents/MacOS/Mistara --version)
+          [ "$got" = "Mistara $VER" ] || { echo "Expected 'Mistara $VER', got '$got'" >&2; exit 1; }
+      - name: Package Mistara.app
+        run: ditto -c -k --keepParent Mistara.app "mistara-$VER-macos-arm64.zip"
+      - name: Smoke-test the packaged app
+        run: |
+          tmp=$(mktemp -d)
+          unzip -q "mistara-$VER-macos-arm64.zip" -d "$tmp"
+          got=$("$tmp/Mistara.app/Contents/MacOS/Mistara" --version)
+          [ "$got" = "Mistara $VER" ] || { echo "Packaged app: expected 'Mistara $VER', got '$got'" >&2; exit 1; }
+          set +e
+          "$tmp/Mistara.app/Contents/MacOS/Mistara" check "$GITHUB_WORKSPACE/test/pictures" > /dev/null
+          code=$?
+          set -e
+          [ "$code" -eq 1 ] || { echo "check test/pictures should exit 1 (findings), got $code" >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mistara-${{ env.VER }}-macos-arm64
+          path: mistara-${{ env.VER }}-macos-arm64.zip
+          if-no-files-found: error
+  build-linux:
+    needs: verify-version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runs-on: ubuntu-24.04
+          - arch: arm64
+            runs-on: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runs-on }}
+    container:
+      image: swift:6.1-noble
+    timeout-minutes: 30
+    env:
+      VER: ${{ needs.verify-version.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./test.sh
+      # The archive must run on a machine with no Swift installed: link the standard library in.
+      # (glibc still comes from the system, so the floor is the container's Ubuntu 24.04.)
+      - name: Build the packaged binary with the Swift standard library linked in
+        run: swift build -c release --static-swift-stdlib --product mistara
+      - name: Package the command, Compile.java and the licence
+        run: |
+          stage="mistara-$VER-linux-$ARCH"
+          mkdir "$stage"
+          cp .build/release/mistara "$stage/mistara"
+          chmod +x "$stage/mistara"
+          cp Resources/Compile.java LICENSE README.md "$stage/"
+          tar -czf "mistara-$VER-linux-$ARCH.tar.gz" "$stage"
+      - name: Smoke-test the packaged tarball
+        run: |
+          tmp=$(mktemp -d)
+          tar -xzf "mistara-$VER-linux-$ARCH.tar.gz" -C "$tmp"
+          bin="$tmp/mistara-$VER-linux-$ARCH/mistara"
+          got=$("$bin" --version)
+          [ "$got" = "Mistara $VER" ] || { echo "Packaged binary: expected 'Mistara $VER', got '$got'" >&2; exit 1; }
+          set +e
+          "$bin" check "$GITHUB_WORKSPACE/test/pictures" > /dev/null
+          code=$?
+          set -e
+          [ "$code" -eq 1 ] || { echo "check test/pictures should exit 1 (findings), got $code" >&2; exit 1; }
+          "$bin" list "$GITHUB_WORKSPACE/test/project" | grep -q PlainPreview || { echo "list found no previews" >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mistara-${{ env.VER }}-linux-${{ env.ARCH }}
+          path: mistara-${{ env.VER }}-linux-${{ env.ARCH }}.tar.gz
+          if-no-files-found: error
+  publish:
+    needs: [verify-version, build-macos, build-linux]
+    # Only tag pushes publish a GitHub Release; workflow_dispatch is always a dry run.
+    if: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VER: ${{ needs.verify-version.outputs.version }}
+      IS_PRERELEASE: ${{ needs.verify-version.outputs.is_prerelease }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mistara-${{ env.VER }}-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums and release notes
+        run: |
+          ls -l dist
+          for f in "dist/mistara-$VER-macos-arm64.zip" "dist/mistara-$VER-linux-x86_64.tar.gz" "dist/mistara-$VER-linux-arm64.tar.gz"; do
+            [ -f "$f" ] || { echo "Missing artifact: $f" >&2; exit 1; }
+          done
+          (cd dist && sha256sum mistara-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # The CHANGELOG section for this version, when it has one.
+          awk -v ver="$VER" 'BEGIN { p = 0 } /^## / { if ($0 == "## " ver) { p = 1; next } else if (p) { exit } } p { print }' CHANGELOG.md > notes.md
+      - name: Publish GitHub Release
+        run: |
+          args=(--target "$GITHUB_SHA" --title "Mistara $VER")
+          if [ "$IS_PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+          if [ -s notes.md ]; then args+=(--notes-file notes.md); else args+=(--generate-notes); fi
+          gh release create "$GITHUB_REF_NAME" dist/* "${args[@]}"

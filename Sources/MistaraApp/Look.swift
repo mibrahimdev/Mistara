@@ -1,6 +1,7 @@
 // The window.
 import AppKit
 import Combine
+import MistaraCore
 import SwiftUI
 
 // MARK: look

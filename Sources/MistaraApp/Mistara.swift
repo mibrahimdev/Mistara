@@ -1,5 +1,6 @@
 // The state of the window, and the command line. `Mistara` with no command opens the window.
 import AppKit
+import MistaraCore
 import SwiftUI
 
 @MainActor final class Desk: ObservableObject {
@@ -96,7 +97,7 @@ import SwiftUI
         guard let tree else { return }
         let r = await machine.call(["list", tree])
         guard tree == self.tree else { return }
-        if let s = try? JSONDecoder().decode([Source].self, from: Data(r.out.utf8)) {
+        if let s = Source.decode(r.out) {
             // The list can come from another Mac, and a key becomes a folder that is deleted here: it must not lead out of the cache.
             sources = s.filter { !$0.key.split(separator: "/").contains("..") }
             listed = true
@@ -249,26 +250,3 @@ import SwiftUI
     }
 }
 
-@main enum Main {
-    @MainActor static func main() {
-        setvbuf(stdout, nil, _IOLBF, 0)
-        let args = Array(CommandLine.arguments.dropFirst())
-        if let c = args.first, let run = Command.all[c] {
-            Task.detached { exit(await run(Array(args.dropFirst()))) }
-            // Not dispatchMain: a sheet is drawn on the main thread.
-            while true { RunLoop.main.run(mode: .default, before: .distantFuture) }
-        }
-        // The window takes a folder, or its own two flags. macOS adds some with one dash.
-        if let c = args.first, !c.hasPrefix("/"), !["--tree", "--shot"].contains(c), !c.hasPrefix("-") || c.hasPrefix("--") {
-            print("Mistara does not know \"\(c)\".\n\(Command.help)")
-            exit(2)
-        }
-        let app = NSApplication.shared, d = Delegate()
-        app.setActivationPolicy(args.contains("--shot") ? .accessory : .regular)
-        app.delegate = d
-        let menu = NSMenu(), item = NSMenuItem(), sub = NSMenu()
-        sub.addItem(withTitle: "Quit Mistara", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.submenu = sub; menu.addItem(item); app.mainMenu = menu
-        withExtendedLifetime(d) { app.run() }
-    }
-}

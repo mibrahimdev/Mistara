@@ -5,15 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to build (empty: the one in VERSION). For a dry run."
+        description: "Version to build for a dry run (empty: the one in VERSION)"
         type: string
         required: false
         default: ""
-      dry_run:
-        description: "Build and smoke-test the archives, but do not publish a release"
-        type: boolean
-        required: true
-        default: true
 permissions:
   contents: read
 concurrency:
@@ -94,18 +89,17 @@ jobs:
           - arch: arm64
             runs-on: ubuntu-24.04-arm
     runs-on: ${{ matrix.runs-on }}
+    container:
+      image: swift:6.1-noble
     timeout-minutes: 30
     env:
       VER: ${{ needs.verify-version.outputs.version }}
       ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v7
-      - uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: "6.1.2"
       - run: ./test.sh
       # The archive must run on a machine with no Swift installed: link the standard library in.
-      # (glibc still comes from the system, so the floor is the runner's Ubuntu 24.04.)
+      # (glibc still comes from the system, so the floor is the container's Ubuntu 24.04.)
       - name: Build the packaged binary with the Swift standard library linked in
         run: swift build -c release --static-swift-stdlib --product mistara
       - name: Package the command, Compile.java and the licence
@@ -136,13 +130,16 @@ jobs:
           if-no-files-found: error
   publish:
     needs: [verify-version, build-macos, build-linux]
-    if: ${{ inputs.dry_run != true }}
+    # Only tag pushes publish a GitHub Release; workflow_dispatch is always a dry run.
+    if: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     env:
       VER: ${{ needs.verify-version.outputs.version }}
+      IS_PRERELEASE: ${{ needs.verify-version.outputs.is_prerelease }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
@@ -151,7 +148,6 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums and release notes
-        id: notes
         run: |
           ls -l dist
           for f in "dist/mistara-$VER-macos-arm64.zip" "dist/mistara-$VER-linux-x86_64.tar.gz" "dist/mistara-$VER-linux-arm64.tar.gz"; do
@@ -160,12 +156,9 @@ jobs:
           (cd dist && sha256sum mistara-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # The CHANGELOG section for this version, when it has one.
           awk -v ver="$VER" 'BEGIN { p = 0 } /^## / { if ($0 == "## " ver) { p = 1; next } else if (p) { exit } } p { print }' CHANGELOG.md > notes.md
-          if [ -s notes.md ]; then echo "has_notes=true" >> "$GITHUB_OUTPUT"; else echo "has_notes=false" >> "$GITHUB_OUTPUT"; rm -f notes.md; fi
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', env.VER) }}
-          name: Mistara ${{ env.VER }}
-          prerelease: ${{ needs.verify-version.outputs.is_prerelease == 'true' }}
-          generate_release_notes: ${{ steps.notes.outputs.has_notes != 'true' }}
-          body_path: ${{ steps.notes.outputs.has_notes == 'true' && 'notes.md' || '' }}
-          files: dist/*
+      - name: Publish GitHub Release
+        run: |
+          args=(--target "$GITHUB_SHA" --title "Mistara $VER")
+          if [ "$IS_PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+          if [ -s notes.md ]; then args+=(--notes-file notes.md); else args+=(--generate-notes); fi
+          gh release create "$GITHUB_REF_NAME" dist/* "${args[@]}"

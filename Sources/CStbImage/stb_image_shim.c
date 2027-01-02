@@ -1,8 +1,15 @@
 #define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_MAX_DIMENSIONS 32768
 #include "stb_image_shim.h"
 #include "stb_image.h"
 
 #include <stddef.h>
+
+int mistara_stb_info(const char *path, int *width, int *height) {
+    int channels = 0;
+    return stbi_info(path, width, height, &channels);
+}
 
 unsigned char *mistara_stb_load(const char *path, int *width, int *height) {
     int channels = 0;

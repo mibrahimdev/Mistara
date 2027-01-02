@@ -53,8 +53,13 @@ Another name for a smaller part, such as `contentDescription`, `role`, `disabled
 From a release, download the archive for your system and verify it against `SHA256SUMS.txt`:
 
 ```sh
-tar -xzf mistara-0.2.0-linux-x86_64.tar.gz   # Linux; a Mac takes mistara-0.2.0-macos-arm64.zip
-sha256sum -c SHA256SUMS.txt
+# Linux: check first, then unpack
+sha256sum -c --ignore-missing SHA256SUMS.txt
+tar -xzf mistara-0.2.0-linux-x86_64.tar.gz
+
+# macOS: check first, then unpack
+grep mistara-0.2.0-macos-arm64.zip SHA256SUMS.txt | shasum -a 256 -c -
+ditto -x -k mistara-0.2.0-macos-arm64.zip /Applications
 ```
 
 The Linux archive holds the `mistara` command with `Compile.java` beside it, which the fast renders need: keep the two together, or put `Compile.java` in `<prefix>/share/mistara/`.

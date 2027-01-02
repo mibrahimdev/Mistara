@@ -69,7 +69,7 @@ Companion plan: [linux-plan.md](linux-plan.md).
   - [x] Accept `MISTARA_BIN` (auto-detecting `Mistara.app/Contents/MacOS/Mistara` on macOS and `.build/release/mistara` on Linux).
   - [x] Gate `plutil` / `Mistara.icns` check behind `[[ $(uname -s) == Darwin ]]`.
   - [x] Add test assertions for `--sheet` exit code `2` on Linux and `Compile.java` discovery.
-- [x] **Verify on Linux (`x86_64` and `arm64`)**:
+- [ ] **Verify on Linux (`x86_64` and `arm64`)** (`x86_64` verified; `arm64` pending CI/hardware):
   - [x] `swift build -c release --product mistara` compiles cleanly.
   - [x] Full `./test.sh` fixture suite passes on Linux (including pixel contrast, emoji, diffing, Kotlin parser, settings validation, options planning, exit codes).
   - [ ] Evaluate **Swift Static Linux SDK (`musl`)** vs **`ubuntu-22.04` + `--static-swift-stdlib`** for maximum Linux distro portability.
@@ -88,8 +88,8 @@ Companion plan: [linux-plan.md](linux-plan.md).
   - [x] Job `build-macos` (`macos-26`): `./build.sh`, `./test.sh`, verify `--version`, package `Mistara.app` with `ditto -c -k --keepParent` → `mistara-<ver>-macos-arm64.zip`, unzip & smoke-test the packaged archive, upload artifact.
   - [x] Job `build-linux` (matrix `x86_64` on `ubuntu-24.04` + `arm64` on `ubuntu-24.04-arm`, or Static Linux SDK): build release binary, run `./test.sh`, package `mistara` + `Compile.java` + `LICENSE` + `README.md` → `mistara-<ver>-linux-<arch>.tar.gz`, extract & smoke-test the packaged tarball, upload artifact.
   - [x] Job `publish` (`needs: [verify-version, build-macos, build-linux]`): skip on `dry_run`, download all artifacts to `dist/`, generate `dist/SHA256SUMS.txt`, extract `## <ver>` notes from `CHANGELOG.md` (fallback to auto-generated notes), and publish via `softprops/action-gh-release@v2` (marking prerelease when tag contains `-`).
-- [x] **Dry-run the release workflow** via `workflow_dispatch` (`dry_run: true`) and inspect all produced archives and checksums.
-- [x] **Optional hardening (follow-up)**:
+- [ ] **Dry-run the release workflow** via `workflow_dispatch` and inspect all produced archives and checksums.
+- [ ] **Optional hardening (follow-up)**:
   - [ ] Add GitHub artifact provenance attestations (`actions/attest-build-provenance`).
   - [ ] Add macOS Developer ID signing & notarization via GitHub Secrets.
   - [ ] Add macOS `x86_64` build if Intel Mac support is requested.
@@ -101,6 +101,6 @@ Companion plan: [linux-plan.md](linux-plan.md).
   - [x] Add download & install instructions from GitHub Releases (macOS `.zip` + Linux `.tar.gz` + `SHA256SUMS.txt` verification).
   - [x] Clearly document Linux scope (CLI-only; GUI is macOS-only; `--sheet` status).
 - [x] **Update `CHANGELOG.md`** with Linux CLI support and multi-platform release artifacts.
-- [x] **Tag and verify first multi-platform release** (e.g., `v0.2.0-alpha` or `v0.2.0`):
+- [ ] **Tag and verify first multi-platform release** (e.g., `v0.2.0-alpha` or `v0.2.0`):
   - [ ] Confirm GitHub Release contains `mistara-<ver>-macos-arm64.zip`, `mistara-<ver>-linux-x86_64.tar.gz`, `mistara-<ver>-linux-arm64.tar.gz`, and `SHA256SUMS.txt`.
   - [ ] Download, verify checksums, and run `mistara --version` and `mistara check` from each archive.

@@ -4,8 +4,6 @@ import Foundation
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
-#elseif canImport(Musl)
-import Musl
 #endif
 
 /// How a sheet picture is saved, set by the app (the window draws it). Nil on Linux, where there is no window.
@@ -118,7 +116,7 @@ public enum Command {
             let link = (try? String(contentsOfFile: "\(t)/.git", encoding: .utf8))?.dropFirst("gitdir: ".count).trimmingCharacters(in: .whitespacesAndNewlines)
             return (try? fm.attributesOfItem(atPath: "\(link ?? "\(t)/.git")/index"))?[.modificationDate] as? Date ?? .distantPast
         }
-        let all = await Machine.run(Platform.findTool("git") ?? "git", ["-C", project, "worktree", "list", "--porcelain"]).out.split(separator: "\n").filter { $0.hasPrefix("worktree ") }
+        let all = await Machine.run(Platform.systemTool("git"), ["-C", project, "worktree", "list", "--porcelain"]).out.split(separator: "\n").filter { $0.hasPrefix("worktree ") }
             .map { String($0.dropFirst(9)) }.filter { fm.fileExists(atPath: "\($0)/gradlew") }
         return all.isEmpty ? [project] : all.map { ($0, used($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
     }
@@ -296,7 +294,8 @@ struct Pixels {
     let w: Int, h: Int, b: [UInt8]
 
     init?(_ bitmap: Bitmap) {
-        (w, h, b) = (bitmap.width, bitmap.height, bitmap.rgba)
+        guard let raw = bitmap.rgba() else { return nil }
+        (w, h, b) = (bitmap.width, bitmap.height, raw)
     }
 
     func differs(from o: Pixels, _ q: Double) -> String? {

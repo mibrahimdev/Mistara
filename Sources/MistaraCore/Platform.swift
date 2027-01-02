@@ -5,8 +5,6 @@ import Foundation
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
-#elseif canImport(Musl)
-import Musl
 #endif
 
 enum Platform {
@@ -42,12 +40,37 @@ enum Platform {
         #endif
     }
 
-    /// The file that makes one render run at a time. Its folder is created by the caller.
+    /// The user's private cache folder, ignoring `MISTARA_CACHE` (used for the lock file and SSH socket).
+    private static var userCacheDirectory: URL {
+        #if os(macOS)
+        return URL(fileURLWithPath: home + "/Library/Caches")
+        #else
+        if let xdg = ProcessInfo.processInfo.environment["XDG_CACHE_HOME"], !xdg.isEmpty { return URL(fileURLWithPath: xdg + "/mistara") }
+        return URL(fileURLWithPath: home + "/.cache/mistara")
+        #endif
+    }
+
+    /// The file that makes one render run at a time on this machine (fixed per user, independent of `MISTARA_CACHE`).
     static var lockFile: URL {
         #if os(macOS)
-        return URL(fileURLWithPath: home + "/Library/Caches/Mistara.lock")
+        return userCacheDirectory.appending(path: "Mistara.lock")
         #else
-        return cacheDirectory.appending(path: "mistara.lock")
+        return userCacheDirectory.appending(path: "mistara.lock")
+        #endif
+    }
+
+    /// User-private path for the SSH ControlMaster socket (always in a user-only folder, independent of `MISTARA_CACHE`).
+    static func sshControlSocket(digits: String) -> URL {
+        #if os(macOS)
+        return userCacheDirectory.appending(path: "Mistara-\(digits).ssh")
+        #else
+        if let runtime = ProcessInfo.processInfo.environment["XDG_RUNTIME_DIR"], !runtime.isEmpty {
+            return URL(fileURLWithPath: runtime).appending(path: "mistara-\(digits).ssh")
+        }
+        let dir = userCacheDirectory
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        _ = chmod(dir.path, 0o700)
+        return dir.appending(path: "ssh-\(digits).sock")
         #endif
     }
 
@@ -79,6 +102,16 @@ enum Platform {
         return augmentedPath.split(separator: ":").map { "\($0)/\(name)" }.first { fm.isExecutableFile(atPath: $0) }
     }
 
+    /// A standard system tool (`ssh`, `rsync`, `git`, `nohup`).
+    /// On macOS, keep `/usr/bin/<name>` so Homebrew tools (e.g. OpenSSH without Apple's `UseKeychain`) do not override it.
+    static func systemTool(_ name: String) -> String {
+        #if os(macOS)
+        return "/usr/bin/\(name)"
+        #else
+        return findTool(name) ?? "/usr/bin/\(name)"
+        #endif
+    }
+
     /// This program's own path, without a force unwrap: `/proc/self/exe` on Linux.
     static var executablePath: String {
         #if os(macOS)
@@ -106,14 +139,30 @@ enum Platform {
     /// Creates the folder a file lives in, for a lock or a socket that must open there.
     static func ensureParent(of file: URL) { try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true) }
 
-    /// Moves a file, copying it when the two folders are on different filesystems
-    /// (`/tmp` is often tmpfs while the cache is on disk, so a plain move fails there).
+    /// Moves a file, falling back to an atomic copy-and-rename only when the source and destination
+    /// are on different filesystems (`EXDEV`, e.g. `/tmp` on tmpfs to `~/.cache` on disk).
     static func moveOrCopy(from: URL, to: URL) throws {
         let fm = FileManager.default
-        do { try fm.moveItem(at: from, to: to) } catch {
-            try fm.copyItem(at: from, to: to)
-            try? fm.removeItem(at: from)
+        do {
+            try fm.moveItem(at: from, to: to)
+        } catch let error as NSError where isCrossDevice(error) {
+            let tmp = to.deletingLastPathComponent().appending(path: ".\(to.lastPathComponent).tmp.\(ProcessInfo.processInfo.processIdentifier)")
+            try? fm.removeItem(at: tmp)
+            do {
+                try fm.copyItem(at: from, to: tmp)
+                try fm.moveItem(at: tmp, to: to)
+                try? fm.removeItem(at: from)
+            } catch {
+                try? fm.removeItem(at: tmp)
+                throw error
+            }
         }
+    }
+
+    private static func isCrossDevice(_ error: NSError) -> Bool {
+        if error.domain == NSPOSIXErrorDomain, error.code == Int(EXDEV) { return true }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError { return isCrossDevice(underlying) }
+        return false
     }
 
     /// A setting the Mac keeps in `UserDefaults` (`defaults write local.mistara …`); on Linux, an environment variable.
@@ -196,43 +245,30 @@ enum Platform {
     }
 
     /// Where Compile.java is: in the app bundle, beside the executable, in an installed share folder,
-    /// or in the repo for a development build (`swift run` puts the executable deep under `.build`).
+    /// or in the repo root when running from a SwiftPM `.build/` directory.
     static func compileJavaURL() -> URL? {
         let fm = FileManager.default
         #if os(macOS)
         if let bundled = Bundle.main.url(forResource: "Compile", withExtension: "java") { return bundled }
         #endif
-        var folders = [parentComponent(executablePath)]
-        var up = folders[0]
-        for _ in 0..<8 {
-            folders.append(up)
-            let parent = parentComponent(up)
-            if parent == up { break }
-            up = parent
+        let exe = executablePath
+        let exeDir = parentComponent(exe)
+        for path in [exeDir + "/Compile.java", exeDir + "/../share/mistara/Compile.java"] {
+            if fm.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
         }
-        var tried: [String] = []
-        func check(_ path: String) -> URL? {
-            guard !tried.contains(path) else { return nil }
-            tried.append(path)
-            return fm.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
-        }
-        let exeDir = folders[0]
-        if let found = check(exeDir + "/Compile.java") { return found }
-        if let found = check(exeDir + "/../share/mistara/Compile.java") { return found }
-        for folder in folders {
-            if let found = check(folder + "/Resources/Compile.java") { return found }
-            if let found = check(folder + "/Compile.java") { return found }
+        // Development build (`swift build` / `swift run`): stop strictly at the parent of `.build`.
+        if let range = exe.range(of: "/.build/") {
+            let repo = String(exe[..<range.lowerBound])
+            for path in [repo + "/Resources/Compile.java", repo + "/Compile.java"] {
+                if fm.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
+            }
         }
         return nil
     }
 
     /// Sends one line to a Unix-domain socket and reads the answer. Nil: no process is listening there.
-    /// Darwin stops a broken pipe with `SO_NOSIGPIPE`; Linux has no such option, so SIGPIPE is ignored
-    /// and the write simply fails.
+    /// Darwin stops a broken pipe with `SO_NOSIGPIPE`; Linux uses `MSG_NOSIGNAL` per-send without mutating process signal state.
     static func sendUnixSocket(path: String, payload: String, wait: Bool) -> String? {
-        #if !canImport(Darwin)
-        signal(SIGPIPE, SIG_IGN)
-        #endif
         var a = sockaddr_un()
         a.sun_family = sa_family_t(AF_UNIX)
         let name = Array(path.utf8) + [0]
@@ -240,10 +276,8 @@ enum Platform {
         withUnsafeMutableBytes(of: &a.sun_path) { $0.copyBytes(from: name) }
         #if canImport(Darwin)
         let s = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
-        #elseif canImport(Glibc)
-        let s = Glibc.socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
         #else
-        let s = socket(AF_UNIX, SOCK_STREAM, 0)
+        let s = Glibc.socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
         #endif
         guard s >= 0 else { return nil }
         defer { close(s) }
@@ -257,7 +291,11 @@ enum Platform {
         guard withUnsafePointer(to: &a, { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }) == 0 else { return nil }
         var bytes = Array((payload + "\n").utf8)
         while !bytes.isEmpty {
+            #if canImport(Darwin)
             let sent = bytes.withUnsafeBufferPointer { write(s, $0.baseAddress, $0.count) }
+            #else
+            let sent = bytes.withUnsafeBufferPointer { send(s, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL)) }
+            #endif
             if sent < 0, errno == EINTR { continue }
             guard sent > 0 else { return nil }
             bytes.removeFirst(Int(sent))

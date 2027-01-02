@@ -4,8 +4,6 @@ import Foundation
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
-#elseif canImport(Musl)
-import Musl
 #endif
 
 /// One Kotlin file with previews, read from the source text, so the list needs no build.
@@ -156,7 +154,8 @@ public struct Machine: Sendable {
         guard let given = Platform.userDefault("hostApp"), !given.isEmpty else {
             return Platform.isMacOS ? "/Applications/Mistara.app/Contents/MacOS/Mistara" : "mistara"
         }
-        return given.hasSuffix(".app") ? given + "/Contents/MacOS/Mistara" : given
+        let trimmed = given.hasSuffix("/") ? String(given.dropLast()) : given
+        return trimmed.hasSuffix(".app") ? trimmed + "/Contents/MacOS/Mistara" : trimmed
     }()
 
     /// The folder of a project in the cache: its name, and four digits from its path, because many projects are called "android".
@@ -174,9 +173,9 @@ public struct Machine: Sendable {
     /// Its socket is in ~/Library, which only this user can open. A folder that others can write to would let them take the connection.
     /// The name is short because a socket path has a limit of 104 characters.
     private static let ssh: [String] = {
-        let socket = cache.deletingLastPathComponent().appending(path: "\(cache.lastPathComponent)-\(digits(chosen.host ?? "")).ssh")
+        let socket = Platform.sshControlSocket(digits: digits(chosen.host ?? ""))
         Platform.ensureParent(of: socket)
-        return [ProcessInfo.processInfo.environment["MISTARA_SSH"] ?? Platform.findTool("ssh") ?? "/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
+        return [ProcessInfo.processInfo.environment["MISTARA_SSH"] ?? Platform.systemTool("ssh"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
                 "-o", "ControlMaster=auto", "-o", "ControlPath=\(socket.path)", "-o", "ControlPersist=120"]
     }()
 
@@ -193,8 +192,8 @@ public struct Machine: Sendable {
     /// Brings the pictures here, without links, which could point out of the folder. Nil when all is well.
     public func fetch() async -> String? {
         guard let host else { return nil }
-        let remote = Platform.isMacOS ? "Library/Caches/Mistara/" : ".cache/mistara/"
-        let r = await Machine.run(Platform.findTool("rsync") ?? "/usr/bin/rsync", ["-rt", "--exclude=/*/quick", "--exclude=/*/generated", "--exclude=*.sock", "-e", Machine.ssh.joined(separator: " "),
+        let remote = Platform.userDefault("hostCache") ?? (Machine.there.contains(".app/") ? "Library/Caches/Mistara/" : ".cache/mistara/")
+        let r = await Machine.run(Platform.systemTool("rsync"), ["-rt", "--exclude=/*/quick", "--exclude=/*/generated", "--exclude=*.sock", "-e", Machine.ssh.joined(separator: " "),
                                                          "\(host):\(remote)", pictures.path + "/"])
         return r.code == 0 ? nil : "The pictures did not arrive: \(r.out)"
     }

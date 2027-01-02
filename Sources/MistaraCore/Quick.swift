@@ -6,8 +6,6 @@ import Foundation
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
-#elseif canImport(Musl)
-import Musl
 #endif
 
 enum Quick {
@@ -313,7 +311,7 @@ enum Quick {
         guard let compiler = jar(k + "compiler-embeddable", version), let library = jar(k + "stdlib", version) else { return false }
         let more = [jar(k + "script-runtime", version), jar(k + "daemon-embeddable", version), jar(k + "reflect"), jar("org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm"), jar("org.jetbrains/annotations")].compactMap { $0 }
         let p = Process()
-        p.executableURL = URL(fileURLWithPath: Platform.findTool("nohup") ?? "/usr/bin/nohup")
+        p.executableURL = URL(fileURLWithPath: Platform.systemTool("nohup"))
         p.arguments = [java, "-Xmx768m", "-cp", ([compiler, library] + more).joined(separator: ":"), server.path, socket(u)]
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = FileHandle.nullDevice

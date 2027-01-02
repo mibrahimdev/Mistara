@@ -79,7 +79,9 @@ curl -fsSLO "${BASE}/${ARCHIVE}"
 curl -fsSLO "${BASE}/SHA256SUMS.txt"
 grep " ${ARCHIVE}\$" SHA256SUMS.txt | shasum -a 256 -c -
 ditto -x -k "${ARCHIVE}" /Applications
-ln -sf /Applications/Mistara.app/Contents/MacOS/Mistara /usr/local/bin/mistara
+mkdir -p "$HOME/.local/bin"
+ln -sf /Applications/Mistara.app/Contents/MacOS/Mistara "$HOME/.local/bin/mistara"
+# Ensure "$HOME/.local/bin" is on PATH (or alias mistara=/Applications/Mistara.app/Contents/MacOS/Mistara)
 ```
 
 #### Build from Source (Fallback)
@@ -89,7 +91,8 @@ git clone https://github.com/mibrahimdev/Mistara.git
 cd Mistara
 # macOS (Xcode 16+):
 ./build.sh /Applications
-ln -sf /Applications/Mistara.app/Contents/MacOS/Mistara /usr/local/bin/mistara
+mkdir -p "$HOME/.local/bin"
+ln -sf /Applications/Mistara.app/Contents/MacOS/Mistara "$HOME/.local/bin/mistara"
 
 # Linux (Swift 6.0+):
 swift build -c release --product mistara

@@ -4,8 +4,6 @@ import Foundation
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
-#elseif canImport(Musl)
-import Musl
 #endif
 
 enum Renderer {
@@ -192,15 +190,24 @@ enum Renderer {
         guard let tool = Platform.findTool("android") else {
             throw Settings.Bad(why: "This \(Platform.isMacOS ? "Mac" : "machine") has no `android` command. \(Platform.androidInstallHint)")
         }
-        // From Finder or SSH there is no JAVA_HOME: find the JDK the system offers, Android Studio's included.
+        // From Finder or SSH there is no JAVA_HOME: on macOS keep the existing java_home check
+        // (so Gradle uses PATH's java when available, falling back to Android Studio's JBR); on Linux discover a JDK.
         if let java = env["JAVA_HOME"] {
             guard fm.isExecutableFile(atPath: java + "/bin/java") else { throw Settings.Bad(why: "JAVA_HOME is \(java), and there is no Java there. Set it to a JDK the project can build with, or run `unset JAVA_HOME`.") }
-        } else if let home = Platform.findJavaHome() {
-            env["JAVA_HOME"] = home
         } else {
-            throw Settings.Bad(why: Platform.isMacOS
-                ? "This Mac has no JDK, and the build needs one. Install Android Studio, which brings one, or a JDK such as `brew install --cask temurin`."
-                : "This machine has no JDK, and the build needs one. Install a JDK 17 or newer, such as Temurin from adoptium.net, or Android Studio, which brings one.")
+            #if os(macOS)
+            let studio = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+            if await Machine.run("/usr/libexec/java_home", []).code != 0 {
+                guard fm.fileExists(atPath: studio) else { throw Settings.Bad(why: "This Mac has no JDK, and the build needs one. Install Android Studio, which brings one, or a JDK such as `brew install --cask temurin`.") }
+                env["JAVA_HOME"] = studio
+            }
+            #else
+            if let home = Platform.findJavaHome() {
+                env["JAVA_HOME"] = home
+            } else {
+                throw Settings.Bad(why: "This machine has no JDK, and the build needs one. Install a JDK 17 or newer, such as Temurin from adoptium.net, or Android Studio, which brings one.")
+            }
+            #endif
         }
         env["ANDROID_HOME"] = env["ANDROID_HOME"] ?? Platform.androidHome
         let r = await Machine.run(tool, ["preview"] + args, in: tree, env: env)

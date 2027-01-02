@@ -37,8 +37,6 @@ public struct Box: Hashable {
     public var l, t, r, b: Double
     public var w: Double { r - l }
     public var h: Double { b - t }
-    public var midX: Double { (l + r) / 2 }
-    public var midY: Double { (t + b) / 2 }
     func cut(_ o: Box) -> Box { Box(l: max(l, o.l), t: max(t, o.t), r: min(r, o.r), b: min(b, o.b)) }
     func union(_ o: Box) -> Box { Box(l: min(l, o.l), t: min(t, o.t), r: max(r, o.r), b: max(b, o.b)) }
     public func has(x: Double, y: Double) -> Bool { x >= l && x < r && y >= t && y < b }
@@ -491,8 +489,13 @@ public final class Frame: Identifiable {
         let all = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
         let pngs = all.filter { $0.pathExtension == "png" }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
         let standards = Dictionary(uniqueKeysWithValues: Set(pngs.map { $0.deletingLastPathComponent() }).map { ($0, Settings.above($0)) })
-        // One at a time: a picture decodes in milliseconds, and the order is the sorted one.
-        return pngs.compactMap { Frame($0, under: base, standards[$0.deletingLastPathComponent()]!) }
+        var out = [Frame?](repeating: nil, count: pngs.count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: pngs.count) { i in
+            let f = Frame(pngs[i], under: base, standards[pngs[i].deletingLastPathComponent()]!)
+            lock.withLock { out[i] = f }
+        }
+        return out.compactMap { $0 }
     }
 
     public func at(x: Double, y: Double) -> Node? {

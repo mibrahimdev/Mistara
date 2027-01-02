@@ -97,7 +97,7 @@ cp "$t/feature/test/src/main/kotlin/Module.kt" "$t/app/src/testDebug/Variant.kt"
 same "previews: of a module called test, once, and not of the tests of a variant" "$("$m" list "$t" | grep -oE '[^/]*(Module|Variant)[.]kt')" Module.kt
 same "previews: a project behind a link" "$("$m" list "${t}.link" | grep -o '"previews"' | wc -l)" "$("$m" list "$t" | grep -o '"previews"' | wc -l)"
 rm "${t}.link" "$k/linked"
-wrong() { _want=$1; shift; same "refuses: $*" "$("$m" "$@" 2>&1 | grep -oF -- "$_want" | head -1) $(code "$@")" "$_want 2"; }
+wrong() { _want=$1; shift; same "refuses: $*" "$("$m" "$@" | grep -oF -- "$_want" | head -1) $(code "$@")" "$_want 2"; }
 export MISTARA_CACHE="$t/cache"
 wrong '--bogus is not an option' review "$t" Card --bogus
 wrong 'No preview Nothing' review "$t" Card Nothing
